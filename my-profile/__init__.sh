@@ -43,7 +43,7 @@ fi
 . "$PROFILE_FOLDER/prek.sh"
 
 # disable ctrl+s in terminal
-stty -ixon
+[[ $- == *i* ]] && stty -ixon
 
 # ---------------------------------------------------------------------------- #
 #                                  setup alias                                 #
