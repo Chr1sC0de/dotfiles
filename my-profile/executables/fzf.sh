@@ -24,7 +24,8 @@ if type fzf &>/dev/null; then
 		echo "fd not installed, shortcuts excluded"
 	fi
 
-	. "$PROFILE_FOLDER/fzf-git.sh"
+	# shellcheck disable=SC1091
+	. "$HOME/.my-profile/executables/fzf-git.sh"
 
 	eval "$(fzf --bash)"
 fi
