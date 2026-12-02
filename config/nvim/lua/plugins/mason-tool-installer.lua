@@ -45,7 +45,8 @@ return {
 				"clang-format",
 				"pyproject-fmt",
 				"cbfmt",
-				"mdformat",
+				-- because of dependencies we want this managed by the application
+				-- "mdformat",
 				"shfmt",
 				"stylua",
 				"fixjson",
