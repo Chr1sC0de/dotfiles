@@ -14,7 +14,6 @@ DEFAULTS=(
     "config/codebook"
     "inputrc"
     "config/herdr/config.toml"
-    "config/herdr-sessionizer/config.toml"
     "herdr-sessionizer"
     "herdr-sessionizer-preview"
 )
