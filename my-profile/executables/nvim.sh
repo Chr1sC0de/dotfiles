@@ -2,6 +2,12 @@
 
 export NVIM_CONFIG=$HOME/.config/nvim
 
+nvim_path=/opt/nvim-linux-x86_64/bin
+
+if [[ $PATH != *"$nvim_path"* ]]; then
+    export PATH="$PATH":$nvim_path
+fi
+
 if [[ $IN_NEOVIM_TERMINAL ]]; then
     if ! (type nvr &>/dev/null); then
         # https://github.com/mhinz/neovim-remote
