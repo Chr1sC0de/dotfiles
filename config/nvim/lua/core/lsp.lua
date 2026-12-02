@@ -127,7 +127,9 @@ vim.lsp.enable({
 
 	-- lua
 	"lua_ls",
-	"markdown",
+
+	-- markdown
+	"marksman",
 	-- "markdown_oxide",
 
 	-- bash
@@ -145,5 +147,5 @@ vim.lsp.enable({
 	"just",
 
 	-- jinja
-	-- "jinja_lsp",
+	"jinja_lsp",
 })

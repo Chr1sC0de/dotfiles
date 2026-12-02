@@ -23,8 +23,10 @@ return {
 				"neocmakelsp",
 				"clangd",
 				"just",
-				-- "markdown-oxide",
+				"marksman",
+				"jinja_lsp",
 				"ts_query_ls",
+				-- "markdown-oxide",
 				-- debuggers
 				"debugpy",
 				"bash-debug-adapter",
