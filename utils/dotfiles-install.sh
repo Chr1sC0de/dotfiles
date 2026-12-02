@@ -22,7 +22,10 @@ while [[ "$#" -gt 0 ]]; do
         exit 0
         ;;
     -k | --kitty)
-        TO_INSTALL+=("config/kitty" "config/herdr/config.toml")
+        TO_INSTALL+=("config/herdr/config.toml")
+        ;;
+    -hr | --herdr)
+        TO_INSTALL+=("config/herdr/config.toml")
         ;;
     -t | --tmux)
         TO_INSTALL+=("tmux.conf")

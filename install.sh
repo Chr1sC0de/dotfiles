@@ -24,9 +24,18 @@ if [[ ! -d .dotfiles/.git && ! -f .dotfiles/.git ]]; then
 	git clone --depth 1 https://github.com/Chr1sC0de/dotfiles.git .dotfiles
 fi
 cd .dotfiles
+
+echo installing dependencies
 bash utils/dependencies-install-all.sh
-bash utils/dotfiles-install.sh -f --tmux
+echo finished installing dependencies
+
+echo installing dotfiles
+bash utils/dotfiles-install.sh -f
+echo finished installing dotfiles
+
+echo installing bash profile
 bash utils/profile-to-bashrc.sh
+echo finished installing bash profile
 
 # Shell initialization may contain interactive-only commands.
 set +e
