@@ -281,7 +281,7 @@ pane_history = false
 [[keys.command]]
 key = "prefix+f"
 type = "popup"
-command = 'herdr-sessionizer projects'
+command = "bash -lc 'herdr-sessionizer projects'"
 width = 150
 height = 45
 description = "open project workspace"
@@ -289,7 +289,7 @@ description = "open project workspace"
 [[keys.command]]
 key = "prefix+d"
 type = "popup"
-command = 'herdr-sessionizer remove-current'
+command = "bash -lc 'herdr-sessionizer remove-current'"
 width = 150
 height = 45
 description = "merge or delete current worktree checkout"
