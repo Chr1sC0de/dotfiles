@@ -73,6 +73,9 @@ package.loaded["iron.fts.common"] = {
 
 local parsed_language = "python"
 local language_tree = {
+	children = function()
+		return {}
+	end,
 	lang = function()
 		return parsed_language
 	end,
@@ -83,9 +86,11 @@ local language_tree = {
 
 vim.treesitter.get_parser = function()
 	return {
-		parse = function() end,
-		language_for_range = function()
-			return language_tree
+		parse = function(_, range)
+			assert(vim.deep_equal(range, { 0, 0, 0, 8 }), "injection lookup must parse the action range")
+		end,
+		children = function()
+			return { language_tree }
 		end,
 	}
 end

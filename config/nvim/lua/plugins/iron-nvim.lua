@@ -29,39 +29,40 @@ return {
 				return nil
 			end
 
-			parser:parse()
-			local language_tree = parser:language_for_range(range)
-			local language = language_tree:lang()
-			if language == vim.bo.filetype then
-				return nil
-			end
-
-			-- A LanguageTree may contain several disjoint injected regions. Only
-			-- route when the complete action range belongs to one of them.
-			local inside_region = false
-			for _, region in pairs(language_tree:included_regions()) do
-				for _, included_range in ipairs(region) do
-					if
-						contains_range(
-							included_range[1],
-							included_range[2],
-							included_range[4],
-							included_range[5],
-							range[1],
-							range[2],
-							range[3],
-							range[4]
-						)
-					then
-						inside_region = true
-						break
+			-- Without a range, Neovim only parses the root tree, not injections.
+			parser:parse(range)
+			-- Markdown injections can contain one adjacent range per source line.
+			-- language_for_range() requires containment in a single range, so
+			-- walk children and join adjacent ranges (never gaps between fences).
+			local function contains_selection(tree)
+				for _, region in pairs(tree:included_regions()) do
+					local sr, sc, er, ec
+					for _, included in ipairs(region) do
+						if not er or not position_leq(included[1], included[2], er, ec) then
+							sr, sc = included[1], included[2]
+						end
+						er, ec = included[4], included[5]
+						if contains_range(sr, sc, er, ec, unpack(range)) then
+							return true
+						end
 					end
 				end
-				if inside_region then
-					break
+				return false
+			end
+
+			local function find_language(tree)
+				for _, child in pairs(tree:children()) do
+					local nested = find_language(child)
+					if nested then
+						return nested
+					end
+					if contains_selection(child) then
+						return child:lang()
+					end
 				end
 			end
-			if not inside_region then
+			local language = find_language(parser)
+			if not language or language == vim.bo.filetype then
 				return nil
 			end
 
