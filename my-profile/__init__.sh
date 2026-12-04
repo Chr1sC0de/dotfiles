@@ -18,4 +18,6 @@ as it will cause an error
 . "$HOME/.my-profile/executables/__init__.sh"
 
 # disable ctrl+s in terminal
-[[ $- == *i* ]] && stty -ixon
+if [[ $- == *i* ]]; then
+	stty -ixon
+fi
