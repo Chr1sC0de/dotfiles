@@ -218,3 +218,37 @@ git subtree pull --prefix=config/nvim nvim-config main --squash
 # to push any changes to the main branch
 git subtree push --prefix=config/nvim nvim-config main
 ```
+
+## On-demand Tree-sitter installation
+
+The language list in `lua/plugins/treesitter.lua` is an allowlist, not a startup
+installation list. Opening a real file or normal unsaved buffer installs its
+missing parser and dependencies in a serialized background worker. Special
+buffers do not trigger installation. Existing parsers are retained.
+
+Markdown fences are scanned once on open (after the Markdown parser becomes
+available). Allowed fenced languages are queued even if their parsers are not
+installed yet. Editing a buffer or switching back to it does not rescan fences;
+install a newly added fence language explicitly.
+
+```vim
+:DotfilesTSInstall          " Install/retry the current filetype's parser
+:DotfilesTSInstall python   " Install/retry an allowed language
+:DotfilesTSUpdate           " Reconcile installed supported parsers
+:DotfilesTSUpdate python    " Explicitly reconcile a selected parser
+:DotfilesTSRebuild python   " Force a selected parser rebuild
+:DotfilesTSLog              " Open the latest worker log; :edit! refreshes it
+```
+
+Lazy builds reconcile installed supported languages only. File opens never
+check for updates to installed parsers. Full audit provisioning remains explicit.
+Success is silent; failures notify with a log/retry hint. A failed automatic batch
+is not automatically retried during the same session. Use `DotfilesTSInstall`
+to retry a missing parser, or `DotfilesTSUpdate` for a failed update/query refresh.
+
+To disable automatic installs, set this before plugin setup (explicit commands
+remain available):
+
+```lua
+vim.g.dotfiles_ts_auto_install = false
+```

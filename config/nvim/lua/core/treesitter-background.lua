@@ -73,10 +73,12 @@ function M.start(mode, selected)
 			vim.fn.delete(request)
 			if result.code == 0 then
 				refresh()
-				vim.notify("Tree-sitter provisioning complete", vim.log.levels.INFO)
 			else
 				vim.fn.writefile(vim.split(result.stderr or "", "\n"), log, "a")
-				vim.notify("Tree-sitter provisioning failed; see :DotfilesTSLog", vim.log.levels.ERROR)
+				vim.notify(
+					"Tree-sitter provisioning failed; see :DotfilesTSLog; retry with :DotfilesTSInstall <language>",
+					vim.log.levels.ERROR
+				)
 			end
 		end)
 	)
@@ -86,7 +88,6 @@ function M.start(mode, selected)
 		error(process)
 	end
 	job.process = process
-	vim.notify("Tree-sitter provisioning in background; see :DotfilesTSLog", vim.log.levels.INFO)
 	return job
 end
 
@@ -100,11 +101,21 @@ function M.build()
 	while M.active and not M.active.done do
 		async.sleep(50)
 	end
-	local job = M.start("reconcile")
+	local languages = M.installed_languages()
+	if #languages == 0 then
+		return
+	end
+	local job = M.start("reconcile", languages)
 	while not job.done do
 		async.sleep(50)
 	end
 	assert(job.code == 0, "Tree-sitter build failed; see :DotfilesTSLog")
+end
+
+-- Filter before expanding dependencies: updates must not provision the allowlist.
+function M.installed_languages()
+	local backend = require("core.treesitter-backend")
+	return vim.tbl_filter(backend.installed, backend.languages())
 end
 
 function M.setup_commands()

@@ -93,12 +93,7 @@ return {
 			provision.setup_commands()
 			-- Audits explicitly provision synchronously; interactive startup never waits.
 			if not vim.env.NVIM_AUDIT_STAGE then
-				vim.schedule(function()
-					local ok, err = pcall(require("core.treesitter-background").start, "ensure")
-					if not ok then
-						vim.notify(tostring(err), vim.log.levels.ERROR)
-					end
-				end)
+				require("core.treesitter-demand").setup()
 			end
 		end,
 	},

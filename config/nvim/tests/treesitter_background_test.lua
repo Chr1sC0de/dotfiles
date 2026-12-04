@@ -44,6 +44,7 @@ end
 function b.write() vim.fn.writefile({ "ok" }, root .. "/record") end
 function b.query_identity() return "q1" end
 function b.desired()
+ assert(not vim.uv.fs_stat(root .. "/fail-resolve"), "fixture resolution failure")
  assert(require("tree-sitter-manager.config").effective_repos.lua.install_info.revision == "pinned-test-revision")
  return { fingerprint = "v1" }
 end
@@ -126,8 +127,7 @@ assert(vim.wait(5000, function()
 end, 10))
 assert(finished and not failure and startup.done, tostring(failure))
 -- Lazy also receives nonzero worker exits, rather than marking them successful.
-vim.fn.writefile({ "fail" }, root .. "/fail")
-vim.fn.delete(root .. "/artifact")
+vim.fn.writefile({ "fail" }, root .. "/fail-resolve")
 finished, failure = false, nil
 local ticks = 0
 local timer = vim.uv.new_timer()
@@ -151,7 +151,19 @@ assert(vim.wait(5000, function()
 end, 10))
 timer:stop()
 timer:close()
-assert(not finished and failure and ticks > 5, "Lazy must yield and propagate failures")
+assert(not finished and failure and ticks > 0, "Lazy must yield and propagate failures")
+-- Lazy must not install missing languages merely because the plugin updated.
+vim.fn.delete(root .. "/fail-resolve")
+vim.fn.delete(root .. "/artifact")
+finished, failure = false, nil
+task = async.new(function()
+	bg.build()
+	finished = true
+end)
+assert(vim.wait(5000, function()
+	return not task:running()
+end, 10))
+assert(finished and not vim.uv.fs_stat(root .. "/artifact"))
 -- Detached workers must finish even when their launching editor exits.
 vim.fn.delete(root .. "/fail")
 vim.fn.writefile({

@@ -148,7 +148,11 @@ function M.setup_commands()
 	require("core.treesitter-background").setup_commands()
 	local function register(name, mode)
 		vim.api.nvim_create_user_command(name, function(opts)
-			require("core.treesitter-background").start(mode, #opts.fargs > 0 and opts.fargs or nil)
+			local bg = require("core.treesitter-background")
+			local selected = #opts.fargs > 0 and opts.fargs or bg.installed_languages()
+			if #selected > 0 then
+				bg.start(mode, selected)
+			end
 		end, {
 			nargs = "*",
 			force = true,
