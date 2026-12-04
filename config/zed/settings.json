@@ -1,0 +1,17 @@
+{
+  "vim_mode": true,
+  "relative_line_numbers": "enabled",
+  "vertical_scroll_margin": 10,
+  "soft_wrap": "none",
+  "tab_size": 4,
+  "hard_tabs": false,
+  "search": {
+    "center_on_match": true
+  },
+  "which_key": {
+    "enabled": true
+  },
+  "vim": {
+    "use_system_clipboard": "never"
+  }
+}

@@ -58,3 +58,7 @@ The picker requires uv, which selects or downloads Python for TOML parsing.
 Install Herdr separately. `Ctrl+Q, D` can merge the current linked worktree into
 the primary checkout, then remove its checkout and local branch; Squash is the default.
 See [picker setup and usage](my-profile/scripts/herdr-sessionizer/README.md).
+
+## Optional: Zed
+
+See [Zed setup and keybindings](config/zed/README.md) to try the Neovim-style keymap without changing your Neovim installation.

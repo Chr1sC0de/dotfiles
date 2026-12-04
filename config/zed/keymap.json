@@ -1,0 +1,208 @@
+[
+  {
+    "context": "Editor && mode == full && VimControl && !menu && (vim_mode == normal || vim_mode == visual)",
+    "bindings": {
+      "space f f": "file_finder::Toggle",
+      "space f g": "pane::DeploySearch",
+      "space f s": "pane::DeploySearch",
+      "space f ,": "buffer_search::Deploy",
+      "space f .": "tab_switcher::Toggle",
+      "space f t": "tab_switcher::ToggleAll",
+      "space f z": "projects::OpenRecent",
+      "space f d": "workspace::Open",
+      "space f shift-t": "dev::OpenSyntaxTreeView",
+      "space f m m": "vim::ToggleMarksView",
+      "space f '": "diagnostics::DeployCurrentFile",
+      "space f \"": "diagnostics::Deploy",
+      "space f k": "zed::OpenKeymap",
+      "space :": "command_palette::Toggle",
+      "space -": "project_panel::ToggleFocus",
+      "space shift-e": "project_panel::ToggleFocus",
+      "space l a": "editor::ToggleCodeActions",
+      "space l d": "outline::Toggle",
+      "space l w": "project_symbols::Toggle",
+      "space l r": "editor::FindAllReferences",
+      "space l i c": "call_hierarchy::ShowIncomingCalls",
+      "space l i m": "editor::GoToImplementation",
+      "space g v": "editor::GoToDefinitionSplit",
+      "space r n": "editor::Rename",
+      "space s i": "editor::OrganizeImports",
+      "space f l": "editor::Format",
+      "space s r": [
+        "pane::DeploySearch",
+        {
+          "replace_enabled": true
+        }
+      ],
+      "space r w": "buffer_search::DeployReplace",
+      "alt-h": "workspace::ActivatePaneLeft",
+      "alt-j": "workspace::ActivatePaneDown",
+      "alt-k": "workspace::ActivatePaneUp",
+      "alt-l": "workspace::ActivatePaneRight",
+      "space n": "vim::SelectNext",
+      "space shift-n": "vim::SelectPrevious",
+      "space s": [
+        "editor::SelectNext",
+        {
+          "replace_newest": true
+        }
+      ],
+      "space shift-s": [
+        "editor::SelectPrevious",
+        {
+          "replace_newest": true
+        }
+      ],
+      "space y": [
+        "workspace::SendKeystrokes",
+        "\" + y"
+      ],
+      "ctrl-c": [
+        "workspace::SendKeystrokes",
+        "\" + y"
+      ],
+      "space shift-d": [
+        "workspace::SendKeystrokes",
+        "\" _ d"
+      ],
+      "ctrl-d": [
+        "workspace::SendKeystrokes",
+        "ctrl-d z z"
+      ],
+      "ctrl-u": [
+        "workspace::SendKeystrokes",
+        "ctrl-u z z"
+      ],
+      "space g h s": "git::ToggleStaged",
+      "space g h r": "git::Restore",
+      "space g h p": "editor::ToggleSelectedDiffHunks",
+      "space g s": "git_panel::ToggleFocus",
+      "space g g": "git_panel::ToggleFocus",
+      "space g h b": "editor::BlameHover",
+      "space g h shift-b": "git::Blame",
+      "space g h shift-s": "git::StageFile",
+      "space g h d": "git::OpenFileDiff",
+      "space g k": "git::FileHistory",
+      "space g shift-k": "git_graph::Open",
+      "space g shift-s": "git::ViewStash",
+      "space g b": "git::Branch",
+      "space w w": "git::SwitchWorktree",
+      "space w shift-a": "git::CreateWorktree",
+      "space o r": "task::Spawn",
+      "space t n": "editor::SpawnNearestTask",
+      "space a a": "agent::ToggleFocus",
+      "space a n": "agent::NewThread"
+    }
+  },
+  {
+    "context": "Editor && mode == full && VimControl && !menu && vim_mode == normal",
+    "bindings": {
+      "ctrl-s": "workspace::Save",
+      "ctrl-z": "vim::Undo",
+      "shift-q": "zed::NoAction",
+      "shift-j": [
+        "workspace::SendKeystrokes",
+        "m z shift-j ` z"
+      ],
+      "space shift-y": [
+        "workspace::SendKeystrokes",
+        "\" + shift-y"
+      ],
+      "alt-t": "pane::ActivateNextItem",
+      "alt-shift-t": "pane::ActivatePreviousItem",
+      "space c p": "editor::CopyRelativePath",
+      "space c shift-p": "editor::CopyPath",
+      "space c f": "editor::CopyFileName",
+      "space c c": "diagnostics::Deploy",
+      "space s c": "workspace::NewFile",
+      "space m p": "editor::Format",
+      "space j t": "terminal_panel::ToggleFocus",
+      "space f /": "terminal_panel::ToggleFocus",
+      "space o o": "terminal_panel::ToggleFocus",
+      "-": "pane::RevealInProjectPanel",
+      "g l": "editor::ToggleDiagnostics",
+      "g s": "editor::ShowSignatureHelp",
+      "f2": "editor::Rename",
+      "space e k": "editor::GoToDiagnostic",
+      "space e j": "editor::GoToPreviousDiagnostic",
+      "ctrl-shift-k": "editor::GoToDiagnostic",
+      "ctrl-shift-j": "editor::GoToPreviousDiagnostic",
+      "] h": "editor::GoToHunk",
+      "[ h": "editor::GoToPreviousHunk",
+      "f9": "editor::ToggleBreakpoint",
+      "space shift-b": "editor::ToggleBreakpoint",
+      "space l p": "editor::EditLogBreakpoint",
+      "space d i": "debugger::FocusConsole",
+      "space d o": "debugger::FocusTerminal",
+      "space d u": "debug_panel::ToggleFocus",
+      "space d shift-b": "debugger::FocusBreakpointList",
+      "space d shift-s": "debugger::FocusFrames",
+      "space d shift-l": "debugger::FocusVariables",
+      "space d shift-t": "debugger::ToggleThreadPicker",
+      "space d shift-c": "debugger::FocusConsole",
+      "space d f": "debugger::FocusFrames",
+      "space d s": "debugger::FocusVariables"
+    }
+  },
+  {
+    "context": "Editor && mode == full && VimControl && !menu && vim_mode == visual",
+    "bindings": {
+      "shift-j": "editor::MoveLineDown",
+      "shift-k": "editor::MoveLineUp",
+      "space p": [
+        "vim::Paste",
+        {
+          "preserve_clipboard": true
+        }
+      ],
+      "space m p": "editor::FormatSelections",
+      "space a s": "agent::AddSelectionToThread"
+    }
+  },
+  {
+    "context": "ProjectPanel && not_editing",
+    "bindings": {
+      "space c p": "project_panel::CopyRelativePath",
+      "space c shift-p": "project_panel::CopyPath",
+      "space -": "project_panel::ToggleFocus",
+      "space shift-e": "project_panel::ToggleFocus"
+    }
+  },
+  {
+    "context": "Terminal",
+    "bindings": {
+      "alt-t": "workspace::FocusCenterPane"
+    }
+  },
+  {
+    "context": "Editor && mode == full && VimControl && !menu && jupyter && (vim_mode == normal || vim_mode == visual)",
+    "bindings": {
+      "space s l": "repl::Run",
+      "space s c": "repl::Run",
+      "space r shift-r": "repl::Restart",
+      "space i l": "repl::ClearOutputs"
+    }
+  },
+  {
+    "context": "Workspace && !debugger_running && !debugger_stopped",
+    "bindings": {
+      "f5": "debugger::Start"
+    }
+  },
+  {
+    "context": "Workspace && debugger_stopped",
+    "bindings": {
+      "f5": "debugger::Continue",
+      "f10": "debugger::StepOver",
+      "f11": "debugger::StepInto",
+      "f12": "debugger::StepOut"
+    }
+  },
+  {
+    "context": "Workspace && (debugger_running || debugger_stopped)",
+    "bindings": {
+      "shift-f5": "debugger::Stop",
+      "f17": "debugger::Stop"
+    }
+  }
+]
