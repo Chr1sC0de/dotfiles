@@ -450,13 +450,26 @@ local function validate_branch(branch, callback)
 	)
 end
 
-local function create_worktree(branch, opts)
-	util.notify("creating Herdr worktree " .. branch .. "...")
+local function origin_repo_name(url)
+	url = util.trim(url)
+	if url:match("^%a[%w+.-]*://") then
+		url = url:match("^[^?#]*"):match("^%a[%w+.-]*://[^/]*(/.*)$") or ""
+	else
+		-- Git also accepts SCP-style remotes such as git@example.org:repo.git.
+		url = url:match("^[^/:]+:(.*)$") or url
+	end
+	local name = (url:gsub("/+$", ""):match("[^/]+$") or ""):gsub("%.git$", "")
+	if name ~= "" and name ~= "." and name ~= ".." and not name:find("[%c\\]") then
+		return name
+	end
+end
+
+local function create_worktree_at(cwd, branch, opts, path)
 	local args = {
 		"worktree",
 		"create",
 		"--cwd",
-		opts.cwd or current_cwd(),
+		cwd,
 		"--branch",
 		branch,
 		"--label",
@@ -465,6 +478,9 @@ local function create_worktree(branch, opts)
 	}
 	if opts.base then
 		vim.list_extend(args, { "--base", opts.base })
+	end
+	if path then
+		vim.list_extend(args, { "--path", path })
 	end
 	run(args, {
 		on_error = function(_, message)
@@ -490,6 +506,24 @@ local function create_worktree(branch, opts)
 			end
 		end,
 	})
+end
+
+local function create_worktree(branch, opts)
+	local cwd = opts.cwd or current_cwd()
+	util.notify("creating Herdr worktree " .. branch .. "...")
+	-- Herdr's default uses the local Git directory to name the repository.
+	-- Override the path when origin tells us the repository's actual name.
+	run_git(cwd, { "remote", "get-url", "origin" }, function(result)
+		local name = result.code == 0 and origin_repo_name(result.stdout)
+		local path
+		if name then
+			local root =
+				vim.fs.normalize(vim.g.workmux_herdr_worktree_dir or "~/.herdr/worktrees", { expand_env = false })
+			local slug = branch:lower():gsub("[^a-z0-9]+", "-"):gsub("^-", ""):gsub("-$", "")
+			path = vim.fs.joinpath(root, name, slug ~= "" and slug or "worktree")
+		end
+		create_worktree_at(cwd, branch, opts, path)
+	end)
 end
 
 local function generate_branch(task, callback)

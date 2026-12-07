@@ -34,6 +34,12 @@ When a workspace must be created or reopened, `wo` and `ww` start `nvim .`
 in the checkout. Use `wO` to resume OpenCode instead, or `wa` to submit an OpenCode
 task. Existing workspaces are simply focused without starting another process.
 
+New Herdr checkouts created from Neovim use `~/.herdr/worktrees/<origin-repo>/<branch-slug>`
+when Git has a usable `origin` URL, even if the local checkout folder has a
+different name. Without `origin`, Herdr chooses the path. If you set a custom
+`[worktrees].directory` in Herdr, set `vim.g.workmux_herdr_worktree_dir` to the
+same absolute or `~/`-relative directory for Neovim-created checkouts.
+
 Remote rows show matching local branches and whether their checkout is open.
 Selecting one reuses a local branch whose upstream is that exact remote ref,
 including differently named branches. A unique match opens directly; multiple

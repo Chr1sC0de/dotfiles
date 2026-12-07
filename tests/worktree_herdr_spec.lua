@@ -473,7 +473,10 @@ local function with_worktree_picker(worktrees, workspaces, check)
 	herdr._test.git = function(args, cwd, callback)
 		table.insert(fixture.git_calls, { args = vim.deepcopy(args), cwd = cwd })
 		local result = { code = 0, stdout = "", stderr = "" }
-		if args[1] == "remote" then
+		if vim.deep_equal(args, { "remote", "get-url", "origin" }) then
+			result.code = fixture.origin_url and 0 or 2
+			result.stdout = fixture.origin_url or ""
+		elseif args[1] == "remote" then
 			result.stdout = fixture.remotes
 			result.code = fixture.remote_error and 1 or 0
 		elseif args[1] == "for-each-ref" then
@@ -815,6 +818,32 @@ tests["unrepresented local branches create checkouts without changing upstream"]
 		assert_no_command(git_commands(fixture), { "branch" }, "no branch rewrite")
 		assert_equal(fixture.locals["feature/local"], "refs/remotes/upstream/original", "upstream preserved")
 	end)
+end
+
+tests["new checkout paths use the origin repository name when available"] = function()
+	for _, case in ipairs({
+		{ url = "https://example.org/team/actual-repo.git\n", repo = "actual-repo" },
+		{ url = "git@example.org:actual-repo.git\n", repo = "actual-repo" },
+		{ url = "/srv/git/actual repo.git\n", repo = "actual repo" },
+		{ url = "https://example.org/" },
+		{},
+	}) do
+		with_worktree_picker({}, {}, function(fixture, calls)
+			fixture.origin_url = case.url
+			fixture.refs = ref_row("refs/heads/Feature/Fix_Name")
+			fixture.locals["Feature/Fix_Name"] = ""
+			fixture.select = 1
+			herdr.open(false)
+			local create = assert_command(calls, { "worktree", "create" }, "create checkout")
+			local path_index = vim.fn.index(create, "--path")
+			if case.repo then
+				local expected = vim.fs.joinpath(vim.uv.os_homedir(), ".herdr/worktrees", case.repo, "feature-fix-name")
+				assert_equal(create[path_index + 2], expected, "path from origin URL")
+			else
+				assert_equal(path_index, -1, "fall back to Herdr's default location")
+			end
+		end)
+	end
 end
 
 tests["remote name collisions offer reuse without changing existing upstream"] = function()
