@@ -57,8 +57,6 @@ function ToggleQuickfix()
 	end
 end
 
-vim.keymap.set("n", "<leader>ot", ":ObsidianTags<cr>", { desc = "Obsidian Tags" })
-
 require("config.workmux").setup()
 
 vim.keymap.set("n", "<a-t>", ":tabnext<cr>", { desc = "tabnext", silent = false })
