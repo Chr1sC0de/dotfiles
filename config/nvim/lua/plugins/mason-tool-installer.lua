@@ -9,7 +9,7 @@ return {
 			-- start
 			ensure_installed = {
 				-- lsp
-				"taplo",
+				"tombi",
 				"ty",
 				"zuban",
 				"lua-language-server",
