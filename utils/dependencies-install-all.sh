@@ -13,6 +13,7 @@ CORE_SCRIPTS=(
     "neovim-install.sh"
     "direnv-install.sh"
     "lazygit-install.sh"
+    "delta-install.sh"
     "starship-install.sh"
     "duckdb-install.sh"
     "treesitter-cli.sh"

@@ -34,8 +34,8 @@ if [[ ${1:-} == --inside ]]; then
 	scripts=(core-dependencies-install gh-install)
 	binaries=(git curl jq bat rg fd tmux cmake python3 gh)
 	if [[ $AUDIT_SCOPE == full ]]; then
-		scripts+=(rust-install cargo-binstall nvm-install uv-install grip-grab-install eza-install neovim-install direnv-install lazygit-install starship-install duckdb-install treesitter-cli zoxide)
-		binaries+=(nvim eza lazygit uv cargo)
+		scripts+=(rust-install cargo-binstall nvm-install uv-install grip-grab-install eza-install neovim-install direnv-install lazygit-install delta-install starship-install duckdb-install treesitter-cli zoxide)
+		binaries+=(nvim eza lazygit delta uv cargo)
 	fi
 	failed=0
 	for pass in 1 2; do

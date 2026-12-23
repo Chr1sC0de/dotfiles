@@ -17,8 +17,9 @@ curl -fsSL https://raw.githubusercontent.com/Chr1sC0de/dotfiles/refs/heads/maste
 ```
 
 The installer downloads jq, bat, ripgrep, and fd concurrently from official
-GitHub releases. Optional GitHub CLI (`bash utils/dependencies-install-all.sh --github`)
-also uses a release binary. System packages are installed through APT only when
+GitHub releases. It also installs [Delta](https://github.com/dandavison/delta) in
+`~/.local/bin` without changing Git's pager settings. Optional GitHub CLI
+(`bash utils/dependencies-install-all.sh --github`) also uses a release binary. System packages are installed through APT only when
 missing; an already-provisioned system skips APT entirely for default dependencies.
 Non-root installation requires sudo access.
 
