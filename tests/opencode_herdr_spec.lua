@@ -53,6 +53,64 @@ tests["chat split targets the Neovim pane and starts focused"] = function()
 	assert_contains(args, "--focus", "startup visibility")
 end
 
+tests["managed attachments move the hook and Tandem together, not on a failed start"] = function()
+	local tandem = require("agents.tandem")
+	local status, jobstart = tandem.status, vim.fn.jobstart
+	local root = vim.fn.getcwd()
+	local editor = { root = root, editor = "first", connected = true }
+	tandem.status = function()
+		return editor
+	end
+	local function session(id, backend)
+		return {
+			id = id,
+			bufnr = vim.api.nvim_get_current_buf(),
+			cwd = root,
+			backend = backend,
+			tandem_root = root,
+			hook_server = "server-" .. id,
+			hook_token = "token-" .. id,
+		}
+	end
+	for _, backend in ipairs({ "opencode", "pi" }) do
+		editor.editor = "first"
+		local original = session(1, backend)
+		original.tandem_env = { TANDEM_BIN = "/path with spaces/tandem", TANDEM_ROOT = root }
+		assert(herdr.prepare(original))
+		original.herdr_host_pane_id = "w1:p1"
+		local args = herdr.pane_split_args(original)
+		assert_contains(args, "TANDEM_BIN=" .. original.herdr_wrapper_dir .. "/agent-tandem", "route wrapper")
+		assert_contains(args, "TANDEM_REAL_BIN=/path with spaces/tandem", "real CLI")
+		local path = original.herdr_route_path
+		local before = { "server-1", "1", "token-1", "first", root }
+		assert_equal(vim.fn.readfile(path), before, "initial route")
+
+		local next_session = session(2, backend)
+		editor.editor = "second"
+		editor.root = "/other"
+		assert(not herdr.prepare(next_session, original.herdr_agent_name))
+		editor.root, editor.connected = root, false
+		assert(not herdr.prepare(next_session, original.herdr_agent_name))
+		editor.connected = true
+		assert(herdr.prepare(next_session, original.herdr_agent_name))
+		vim.fn.jobstart = function()
+			return -1
+		end
+		assert(not herdr.attach(next_session))
+		assert_equal(vim.fn.readfile(path), before, "failed attach leaves route intact")
+		vim.fn.jobstart = function()
+			return 99
+		end
+		assert(herdr.attach(next_session) == 99)
+		assert_equal(vim.fn.readfile(path), { "server-2", "2", "token-2", "second", root }, "new route")
+		editor.editor = "third"
+		assert(herdr.write_route(next_session))
+		assert_equal(vim.fn.readfile(path)[4], "third", "manual resync")
+		herdr.remove_route(next_session)
+	end
+	tandem.status, vim.fn.jobstart = status, jobstart
+end
+
 tests["pane split response yields the backing pane"] = function()
 	local pane_id = herdr.parse_pane_split(vim.json.encode({ result = { pane = { pane_id = "w7:p9" } } }))
 	assert_equal(pane_id, "w7:p9", "pane id")

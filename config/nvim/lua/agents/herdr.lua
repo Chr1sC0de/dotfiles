@@ -101,27 +101,53 @@ function M.route_path(agent_name)
 	return util.join_path(state_dir(), agent_name .. ".route")
 end
 
-function M.write_route(session)
+local function route_lines(session)
 	if not session or not session.herdr_route_path then
-		return false
+		return nil
 	end
 	if not session.hook_server or not session.hook_token or not session.id then
-		return false
+		return nil
 	end
 
+	-- The notification hook consumes the first three lines. Publish the editor
+	-- in the same rename so a reattach can't leave the two routes out of sync.
+	local lines = { session.hook_server, tostring(session.id), session.hook_token }
+	if session.tandem_root then
+		local status = tandem.status()
+		if not status.connected or not status.editor then
+			return nil, "Tandem is not ready. Check :TandemStatus and retry."
+		end
+		if status.root ~= session.tandem_root then
+			return nil, "Attach this chat from Neovim in " .. session.tandem_root
+		end
+		vim.list_extend(lines, { status.editor, status.root })
+	end
+
+	return lines
+end
+
+local function publish_route(session, lines)
 	vim.fn.mkdir(state_dir(), "p", 448)
 	local temporary = session.herdr_route_path .. ".tmp." .. tostring(vim.fn.getpid())
-	local status = vim.fn.writefile({ session.hook_server, tostring(session.id), session.hook_token }, temporary, "s")
-	if status ~= 0 then
+	local ok, status = pcall(vim.fn.writefile, lines, temporary, "s")
+	if not ok or status ~= 0 then
+		pcall(vim.fn.delete, temporary)
 		return false
 	end
 	pcall(vim.uv.fs_chmod, temporary, 384)
-	local ok = vim.uv.fs_rename(temporary, session.herdr_route_path)
-	if not ok then
+	if not vim.uv.fs_rename(temporary, session.herdr_route_path) then
 		pcall(vim.fn.delete, temporary)
 		return false
 	end
 	return true
+end
+
+function M.write_route(session)
+	local lines, err = route_lines(session)
+	if not lines then
+		return false, err
+	end
+	return publish_route(session, lines)
 end
 
 function M.remove_route(session)
@@ -145,6 +171,7 @@ function M.write_launch_metadata(session)
 		cwd = session.cwd,
 		tandem_root = session.tandem_root or session.cwd,
 		tandem_configured = true,
+		tandem_route = true,
 	}
 	local ok, result = pcall(vim.fn.writefile, { vim.json.encode(record) }, temporary, "s")
 	if not ok or result ~= 0 then
@@ -220,7 +247,14 @@ function M.prepare(session, agent_name)
 	session.herdr_workspace_id = vim.env.HERDR_WORKSPACE_ID
 	session.herdr_tab_id = vim.env.HERDR_TAB_ID
 	session.herdr_host_pane_id = vim.env.HERDR_PANE_ID
-	return M.write_route(session)
+	-- New panes need the route before the agent starts. Existing panes keep
+	-- their current owner until the new terminal attachment starts.
+	if not agent_name then
+		return M.write_route(session)
+	end
+	local lines, err = route_lines(session)
+	session.pending_route = lines
+	return lines ~= nil, err
 end
 
 ---Reports which Neovim pane owns a backing Agent agent.
@@ -261,9 +295,9 @@ function M.pane_split_args(session)
 		"--env",
 		"TANDEM_ROOT=" .. (session.tandem_env.TANDEM_ROOT or session.cwd),
 		"--env",
-		"TANDEM_EDITOR=" .. (session.tandem_env.TANDEM_EDITOR or ""),
+		"TANDEM_REAL_BIN=" .. (session.tandem_env.TANDEM_BIN or "tandem"),
 		"--env",
-		"TANDEM_BIN=" .. (session.tandem_env.TANDEM_BIN or "tandem"),
+		"TANDEM_BIN=" .. wrapper_dir .. "/agent-tandem",
 		"--env",
 		"OPENCODE_THREAD_ID=",
 		"--env",
@@ -471,6 +505,15 @@ function M.attach(session, on_exit)
 	end)
 	if not ok or not job_id or job_id <= 0 then
 		return nil
+	end
+	if session.pending_route then
+		local routed = publish_route(session, session.pending_route)
+		session.pending_route = nil
+		if not routed then
+			vim.fn.jobstop(job_id)
+			return nil, "Failed to update Agent Herdr routing state"
+		end
+		M.report_host(session)
 	end
 	return job_id
 end

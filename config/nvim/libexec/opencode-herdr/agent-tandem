@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# A managed pane outlives the Neovim process that launched it. Read the same
+# atomic route as the notification hook, without consuming the CLI's stdin.
+set -eu
+route=()
+if ! mapfile -t route <"${OPENCODE_NVIM_STATE_FILE:?}" ||
+	[[ -z ${route[3]:-} || ${route[4]:-} != "${TANDEM_ROOT:?}" ]]; then
+	printf '%s\n' 'Tandem route unavailable. Run :AgentChatResync from the attached workspace.' >&2
+	exit 1
+fi
+export TANDEM_EDITOR="${route[3]}"
+exec "${TANDEM_REAL_BIN:?}" "$@"

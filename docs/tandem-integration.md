@@ -82,10 +82,10 @@ configuration. Host instructions, provider credentials, and model settings
 still load normally. The OpenCode plugin only forwards lifecycle notifications
 to Neovim; it does not supply tools or modify the tool registry.
 
-Agents invoke the CLI directly through OpenCode's built-in shell, using `TANDEM_BIN`,
-`TANDEM_ROOT`, and an explicit `TANDEM_EDITOR` for the originating Neovim.
-The launcher supplies those environment variables to the private OpenCode
-process, including `XDG_STATE_HOME` when a custom state directory is configured.
+Agents invoke `"$TANDEM_BIN"` through the backend's shell. Direct chats and
+background jobs receive the originating Neovim's `TANDEM_EDITOR` at launch.
+Managed Herdr chats resolve it on each call (see below). `TANDEM_ROOT` stays
+fixed, as does `XDG_STATE_HOME` when a custom state directory is configured.
 Guidance in `config/nvim/opencode-instructions/` explains Tandem's editing
 contract and the session's analysis or text-generation mode.
 
@@ -130,8 +130,8 @@ remain tool-free through a tool-deny policy.
 Tandem currently supports UTF-8 Unix text buffers up to 1 MiB and rejects final
 newline changes. Its snapshots expire on daemon restart. There is no automatic
 cross-editor synchronization or filesystem interception. After registration
-recovery, launch a fresh managed session if its editor ID is no longer valid;
-never automatically select a different editor.
+recovery, restart a direct session if its editor ID is no longer valid. Never
+select an editor by guessing from the list of connected editors.
 The rewrite's resource and recovery guarantees are still incomplete; consult
 its README for current limitations rather than assuming full specification compliance.
 
@@ -145,8 +145,19 @@ historical discussion. Text generation remains tool-free.
 
 Inside Herdr, managed chats use sibling agent panes and Neovim terminal
 attachment. Hiding/detaching leaves the backing agent alive; explicit deletion
-closes its pane. Route files support notification reattachment.
-`:OpenCodeChatResync` repairs routing. Outside Herdr, chats use direct terminals.
+closes its pane. Reattaching from Neovim in the same Tandem root moves both
+notifications and subsequent Tandem calls to that editor. No picker or manual
+editor ID is needed. `:AgentChatResync` refreshes both routes in place.
+
+The managed pane's `TANDEM_BIN` points to `libexec/opencode-herdr/agent-tandem`.
+It reads the editor ID and root from lines 4–5 of the atomically replaced hook
+route, then runs `TANDEM_REAL_BIN`. Missing or mismatched routes fail rather
+than falling back to the launch editor. A write based on another editor's
+revision returns `snapshot_expired`; reread the path in the attached editor.
+
+After installing this change, restart Neovim. Agents already running without
+the wrapper need a one-time restart or resume; detaching alone cannot change
+their environment. Outside Herdr, chats use direct terminals.
 External attachments do not acquire Tandem configuration. Worktree-only agent
 launches remain independent; launch from that worktree's Neovim for buffer access.
 

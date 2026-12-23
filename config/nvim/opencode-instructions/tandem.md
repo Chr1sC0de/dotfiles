@@ -1,6 +1,6 @@
 # Tandem editor integration
 
-Use the built-in shell to invoke the Tandem CLI as `"$TANDEM_BIN"`. `TANDEM_ROOT` and `TANDEM_EDITOR` select the workspace and Neovim editor. Paths passed to Tandem are relative to `TANDEM_ROOT`.
+Use the built-in shell to invoke the Tandem CLI as `"$TANDEM_BIN"`. Paths are relative to `TANDEM_ROOT`. Managed Herdr chats resolve the attached Neovim editor on each call. Do not cache or override the editor ID. After reattachment, reread paths rather than reusing buffer numbers from another editor.
 
 Use normal tools for tests, builds, package installs, Git, and filesystem operations. Prefer Tandem for source reads and edits so you see unsaved Neovim buffers and coordinate concurrent edits.
 

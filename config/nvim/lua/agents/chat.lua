@@ -1404,11 +1404,11 @@ end
 
 local function start_herdr_attachment(session)
 	local original_terminal_name = vim.api.nvim_buf_get_name(session.bufnr)
-	local job_id = herdr.attach(session, function(exited_job_id, code)
+	local job_id, err = herdr.attach(session, function(exited_job_id, code)
 		handle_herdr_attachment_exit(session, exited_job_id, code)
 	end)
 	if not job_id then
-		return false
+		return false, err
 	end
 	finish_terminal_start(session, job_id, original_terminal_name)
 	write_herdr_buffer_vars(session)
@@ -1802,10 +1802,13 @@ function M.resync(bufnr)
 		session.hook_server = server
 		vim.b[session.bufnr].opencode_hook_server = server
 	end
-	if session.launch_mode == "herdr" and not herdr.write_route(session) then
-		util.notify("Failed to update Agent Herdr hook routing", vim.log.levels.WARN)
-		refresh_chat_panel()
-		return false
+	if session.launch_mode == "herdr" then
+		local routed, err = herdr.write_route(session)
+		if not routed then
+			util.notify(err or "Failed to update Agent Herdr hook routing", vim.log.levels.WARN)
+			refresh_chat_panel()
+			return false
+		end
 	end
 
 	util.notify("Agent hook IPC " .. M.ipc_status_label(session) .. ": " .. M.display_title(session))
@@ -1842,18 +1845,16 @@ local function attach_existing_agent(agent, previous_session, external)
 			util.notify("Failed to start Agent hook IPC", vim.log.levels.ERROR)
 			return nil
 		end
-		if not herdr.prepare(session, agent.name) then
+		local prepared, err = herdr.prepare(session, agent.name)
+		if not prepared then
 			delete_session_buffer(session.bufnr)
-			util.notify("Failed to update Agent Herdr routing state", vim.log.levels.ERROR)
+			util.notify(err or "Failed to update Agent Herdr routing state", vim.log.levels.ERROR)
 			return nil
 		end
 	end
 	session.herdr_pane_id = agent.pane_id
 	session.herdr_tab_id = agent.tab_id
 	session.herdr_workspace_id = agent.workspace_id
-	if not external then
-		herdr.report_host(session)
-	end
 	session.launch_status = "detached"
 	initialize_chat_buffer(session)
 	write_herdr_buffer_vars(session)
@@ -1861,11 +1862,16 @@ local function attach_existing_agent(agent, previous_session, external)
 		remove_session(previous_session.bufnr, { delete_buffer = true })
 	end
 
-	if not start_herdr_attachment(session) then
+	local attached, err = start_herdr_attachment(session)
+	if not attached then
 		session.launch_status = "detached"
 		write_herdr_buffer_vars(session)
-		util.notify("Failed to attach to " .. tostring(agent.name), vim.log.levels.ERROR)
-		return session
+		util.notify(err or "Failed to attach to " .. tostring(agent.name), vim.log.levels.ERROR)
+	elseif not external and not (metadata and metadata.tandem_route) then
+		util.notify(
+			"This agent predates Tandem reattachment. Resume it in a new process to follow this editor.",
+			vim.log.levels.WARN
+		)
 	end
 	return session
 end

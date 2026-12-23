@@ -317,10 +317,19 @@ def main():
         def lua(code):
             return expr("(function() " + code + "; return true end)()")
 
-        def cli(*args, content=None, ok=True):
+        def cli(*args, content=None, ok=True, route=None):
+            command, cli_env = binary, env
+            if route:
+                command = str(wrappers / "agent-tandem")
+                cli_env = dict(
+                    env,
+                    TANDEM_ROOT=str(root),
+                    TANDEM_REAL_BIN=binary,
+                    OPENCODE_NVIM_STATE_FILE=str(route),
+                )
             result = subprocess.run(
                 [
-                    binary,
+                    command,
                     "--root",
                     str(root),
                     "--state-home",
@@ -330,7 +339,7 @@ def main():
                 input=content,
                 capture_output=True,
                 text=True,
-                env=env,
+                env=cli_env,
                 timeout=10,
             )
             data = json.loads(result.stdout)
@@ -532,6 +541,30 @@ def main():
                     == source.read_text()
                 )
                 passed("explicit editor IDs isolate two editors in one workspace")
+
+                # The backing process and its environment survive reattachment.
+                route = base / "chat.route"
+                route.write_text(f"server\n1\ntoken\n{editor_id}\n{root}\n")
+                before = cli("read", "a.py", route=route)
+                assert before["editor"] == editor_id
+                route.write_text(f"server\n2\ntoken\n{other}\n{root}\n")
+                rejected = cli(
+                    "write",
+                    "a.py",
+                    "--expect",
+                    before["revision"],
+                    "--content-file",
+                    "-",
+                    content="wrong editor\n",
+                    ok=False,
+                    route=route,
+                )
+                assert rejected["error"]["code"] == "snapshot_expired", rejected
+                after = cli("read", "a.py", route=route)
+                assert (
+                    after["editor"] == other and after["content"] == source.read_text()
+                )
+                passed("Herdr reattachment switches editors and rejects stale writes")
             finally:
                 second.terminate()
                 second.wait(timeout=5)
