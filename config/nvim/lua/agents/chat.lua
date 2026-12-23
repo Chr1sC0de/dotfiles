@@ -529,6 +529,14 @@ function mark_paste_ready(session)
 		return
 	end
 
+	if session.pending_route then
+		-- The paste fallback timer alone is not evidence of an attachment.
+		if not session.attachment_output or not herdr.confirm_attachment(session) then
+			return
+		end
+		session.launch_status = "attached"
+		vim.b[session.bufnr].opencode_launch_status = session.launch_status
+	end
 	session.paste_ready = true
 	stop_pending_paste_timer(session)
 	stop_paste_ready_timer(session)
@@ -572,6 +580,9 @@ local function attach_task_monitor(session)
 		on_lines = function(_, bufnr)
 			vim.schedule(function()
 				local current = state.opencode_sessions[bufnr]
+				if current and current.pending_route then
+					current.attachment_output = true
+				end
 				schedule_paste_ready(bufnr)
 				if current and not current.hook_seen then
 					mark_task_activity(current, { source = "terminal" })
@@ -1294,7 +1305,8 @@ end
 
 local function finish_terminal_start(session, job_id, original_terminal_name)
 	session.job_id = job_id
-	session.launch_status = session.launch_mode == "herdr" and "attached" or "direct"
+	session.launch_status = session.pending_route and "attaching"
+		or (session.launch_mode == "herdr" and "attached" or "direct")
 	session.paste_ready = false
 	if util.is_valid_buffer(session.bufnr) then
 		delete_stale_terminal_buffer(original_terminal_name, session.bufnr)
@@ -1304,7 +1316,7 @@ local function finish_terminal_start(session, job_id, original_terminal_name)
 		vim.b[session.bufnr].opencode_launch_status = session.launch_status
 	end
 	attach_task_monitor(session)
-	if session.pending_pastes and #session.pending_pastes > 0 then
+	if session.pending_route or (session.pending_pastes and #session.pending_pastes > 0) then
 		schedule_pending_paste_fallback(session)
 	end
 	if vim.api.nvim_get_current_buf() == session.bufnr then
@@ -1803,6 +1815,10 @@ function M.resync(bufnr)
 		vim.b[session.bufnr].opencode_hook_server = server
 	end
 	if session.launch_mode == "herdr" then
+		if session.pending_route or not session_is_running(session) then
+			util.notify("Attach the chat before refreshing its route", vim.log.levels.WARN)
+			return false
+		end
 		local routed, err = herdr.write_route(session)
 		if not routed then
 			util.notify(err or "Failed to update Agent Herdr hook routing", vim.log.levels.WARN)

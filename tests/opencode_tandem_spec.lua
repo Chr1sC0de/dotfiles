@@ -28,6 +28,7 @@ assert(not tandem.config(root, false, "/outside.txt"))
 assert(vim.wait(1000, function()
 	return #pending == 1
 end))
+assert(calls[2][4] == "--editor" and calls[2][5] == "editor-one")
 table.remove(pending, 1)({ code = 1, stderr = "daemon restarting" })
 assert(vim.wait(1000, function()
 	return not tandem.status().connected
@@ -36,6 +37,7 @@ assert(not tandem.config(root))
 assert(vim.wait(1000, function()
 	return #pending == 1
 end))
+assert(calls[3][4] == "editor" and calls[3][5] == "register")
 table.remove(pending, 1)({ code = 0, stdout = '{"ok":true,"editor":"editor-one"}' })
 assert(vim.wait(1000, function()
 	return tandem.status().connected

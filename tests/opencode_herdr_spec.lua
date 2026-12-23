@@ -55,7 +55,7 @@ end
 
 tests["managed attachments move the hook and Tandem together, not on a failed start"] = function()
 	local tandem = require("agents.tandem")
-	local status, jobstart = tandem.status, vim.fn.jobstart
+	local status, jobstart, jobwait = tandem.status, vim.fn.jobstart, vim.fn.jobwait
 	local root = vim.fn.getcwd()
 	local editor = { root = root, editor = "first", connected = true }
 	tandem.status = function()
@@ -101,14 +101,24 @@ tests["managed attachments move the hook and Tandem together, not on a failed st
 		vim.fn.jobstart = function()
 			return 99
 		end
-		assert(herdr.attach(next_session) == 99)
+		next_session.job_id = assert(herdr.attach(next_session))
+		assert_equal(vim.fn.readfile(path), before, "jobstart does not transfer ownership")
+		vim.fn.jobwait = function()
+			return { 23 }
+		end
+		assert(not herdr.confirm_attachment(next_session))
+		assert_equal(vim.fn.readfile(path), before, "rejected attachment leaves route intact")
+		vim.fn.jobwait = function()
+			return { -1 }
+		end
+		assert(herdr.confirm_attachment(next_session))
 		assert_equal(vim.fn.readfile(path), { "server-2", "2", "token-2", "second", root }, "new route")
 		editor.editor = "third"
 		assert(herdr.write_route(next_session))
 		assert_equal(vim.fn.readfile(path)[4], "third", "manual resync")
 		herdr.remove_route(next_session)
 	end
-	tandem.status, vim.fn.jobstart = status, jobstart
+	tandem.status, vim.fn.jobstart, vim.fn.jobwait = status, jobstart, jobwait
 end
 
 tests["pane split response yields the backing pane"] = function()

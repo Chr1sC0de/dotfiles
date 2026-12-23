@@ -37,6 +37,11 @@ function M.setup(opts)
 		if options.state_home then
 			vim.list_extend(args, { "--state-home", options.state_home })
 		end
+		-- The daemon can check a known live socket without a second Neovim RPC
+		-- connection. On daemon restart it performs full registration instead.
+		if connection.editor then
+			vim.list_extend(args, { "--editor", connection.editor })
+		end
 		vim.list_extend(args, { "editor", "register", "--socket", socket })
 		local function finish(result)
 			vim.schedule(function()

@@ -248,12 +248,12 @@ function M.prepare(session, agent_name)
 	session.herdr_tab_id = vim.env.HERDR_TAB_ID
 	session.herdr_host_pane_id = vim.env.HERDR_PANE_ID
 	-- New panes need the route before the agent starts. Existing panes keep
-	-- their current owner until the new terminal attachment starts.
+	-- their current owner until the new terminal attachment is ready.
 	if not agent_name then
 		return M.write_route(session)
 	end
 	local lines, err = route_lines(session)
-	session.pending_route = lines
+	session.pending_route = lines ~= nil
 	return lines ~= nil, err
 end
 
@@ -506,16 +506,24 @@ function M.attach(session, on_exit)
 	if not ok or not job_id or job_id <= 0 then
 		return nil
 	end
-	if session.pending_route then
-		local routed = publish_route(session, session.pending_route)
-		session.pending_route = nil
-		if not routed then
-			vim.fn.jobstop(job_id)
-			return nil, "Failed to update Agent Herdr routing state"
-		end
-		M.report_host(session)
-	end
 	return job_id
+end
+
+-- jobstart only confirms that the CLI launched. A rejected attachment can
+-- print an error and exit before the terminal is ready for the first paste.
+function M.confirm_attachment(session)
+	if not session.job_id or vim.fn.jobwait({ session.job_id }, 0)[1] ~= -1 then
+		return false
+	end
+	local routed, err = M.write_route(session)
+	if not routed then
+		vim.fn.jobstop(session.job_id)
+		util.notify(err or "Failed to update Agent Herdr routing state", vim.log.levels.ERROR)
+		return false
+	end
+	session.pending_route = nil
+	M.report_host(session)
+	return true
 end
 
 function M.agent_exists(agent_name, callback)

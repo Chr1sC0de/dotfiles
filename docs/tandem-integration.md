@@ -65,10 +65,12 @@ binary directory (`$HOME/.cargo/bin` by default). Put that directory on PATH,
 or set `TANDEM_BIN` to the absolute installed executable before starting Neovim.
 
 Neovim startup registers its built-in RPC socket with Tandem asynchronously.
-No companion editor plugin or MCP server is needed. Registration retries with
-backoff after failures or daemon restarts. Run `:TandemStatus` and
-`:OpenCodeHealth` to inspect readiness. Launches fail closed until registration
-succeeds, or if their cwd/target is outside the registered workspace.
+No companion editor plugin or MCP server is needed. Periodic checks reuse the
+editor ID and socket. The daemon retires disconnected editors on subsequent
+requests; registration retries with backoff after failures or daemon restarts.
+Run `:TandemStatus` and `:OpenCodeHealth` to inspect readiness. Launches fail
+closed until registration succeeds, or if their cwd/target is outside the
+registered workspace.
 
 For custom startup options, configure `require("agents.tandem").setup({...})`
 in `init.lua`: `root`, `command`, `state_home`, `interval_ms`, and
@@ -111,7 +113,10 @@ at read time and remain unchanged before application. Normal formatting and save
 hooks run, including Conform. Existing or concurrent drafts remain unsaved;
 agents must not separately save these without authorization. Check `saved` and
 `save_error` in the result. Filesystem tools and Git see saved content only.
-Reading a path loads its Neovim buffer if needed.
+`buffers` lists metadata, not draft text. Reading a path loads its Neovim
+buffer if needed. New write attempt IDs identify the original Neovim process,
+so `outcome` still looks there after a reattach. An unavailable outcome does
+not mean it is safe to repeat the write.
 
 The pinned GitHub revision includes conditional autosave. After upgrading,
 restart the workspace's Tandem daemon to load the updated bridge.

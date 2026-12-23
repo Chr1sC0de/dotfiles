@@ -37,6 +37,8 @@ words = [
     "autocmds",
     "autoscaling",
     "awslocal",
+    "axc",
+    "ayc",
     "bashdb",
     "bigfile",
     "boto",
