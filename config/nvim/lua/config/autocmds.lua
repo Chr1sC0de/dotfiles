@@ -1,3 +1,14 @@
+local hl = vim.hl or vim.highlight
+local highlight_yank = hl.hl_op or hl.on_yank
+
+vim.api.nvim_create_autocmd("TextYankPost", {
+	group = vim.api.nvim_create_augroup("highlight-yank", { clear = true }),
+	desc = "Briefly highlight yanked text",
+	callback = function()
+		highlight_yank({ higroup = "YankHighlight", timeout = 100 })
+	end,
+})
+
 vim.api.nvim_create_autocmd("LspAttach", {
 	group = vim.api.nvim_create_augroup("lsp-attach", { clear = true }),
 	callback = function(event)

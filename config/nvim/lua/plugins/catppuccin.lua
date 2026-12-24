@@ -5,6 +5,13 @@ return {
 	priority = 1000,
 	enabled = not vim.g.vscode,
 	opts = {
+		custom_highlights = function(colors)
+			local blend = require("catppuccin.utils.colors").blend
+
+			return {
+				YankHighlight = { bg = blend(colors.yellow, colors.base, 0.25) },
+			}
+		end,
 		integrations = {
 			aerial = true,
 			alpha = true,
