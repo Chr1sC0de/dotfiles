@@ -31,6 +31,18 @@ return {
 			},
 			notes_subdir = "inbox",
 			new_notes_location = "notes_subdir",
+			note_id_func = function(title, dir)
+				if not title or title == "" then
+					return require("obsidian.builtin").zettel_id()
+				end
+
+				local id, suffix = title, 2
+				while dir and (dir / id):with_suffix(".md", true):exists() do
+					id = string.format("%s-%d", title, suffix)
+					suffix = suffix + 1
+				end
+				return id
+			end,
 			daily_notes = {
 				folder = "daily-notes",
 				date_format = "YYYY-MM-DD",

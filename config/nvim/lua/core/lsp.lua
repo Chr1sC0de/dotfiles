@@ -112,7 +112,7 @@ vim.diagnostic.config({
 -- enable servers
 vim.lsp.enable({
 	-- configs
-	"taplo",
+	"tombi",
 	"codebook",
 	"jsonls",
 	"dockerls",
