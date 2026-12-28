@@ -26,8 +26,8 @@ local function reset_state()
 	state.next_ephemeral_diagnostic_id = 1
 	state.next_ephemeral_sign_id = 1
 	state.ephemeral_models = {
-		query = "gpt-6.1-sol",
-		edit = "gpt-6.1-sol",
+		query = "gpt-6.2-sol",
+		edit = "gpt-6.2-sol",
 	}
 end
 
@@ -133,7 +133,7 @@ tests["query jobs use Sol and retain reasoning defaults"] = function()
 	spinner.start_diagnostic = old_start_diagnostic
 
 	assert_contains_arg(captured_command, "--model", "model flag")
-	assert_contains_arg(captured_command, "gpt-6.1-sol", "default query model")
+	assert_contains_arg(captured_command, "gpt-6.2-sol", "default query model")
 	assert_contains_arg(captured_command, "--standalone", "private backend")
 	assert(captured_env.instructions[#captured_env.instructions]:match("analysis.md$"))
 	assert(captured_env.policies == nil, "query uses instruction-only restrictions")
@@ -184,7 +184,7 @@ tests["edit jobs use Sol and route writes through Tandem"] = function()
 	spinner.start_diagnostic = old_start_diagnostic
 
 	assert_contains_arg(captured_command, "--model", "model flag")
-	assert_contains_arg(captured_command, "gpt-6.1-sol", "default edit model")
+	assert_contains_arg(captured_command, "gpt-6.2-sol", "default edit model")
 	assert_contains_arg(captured_command, "--standalone", "private backend")
 	assert(captured_env.instructions[#captured_env.instructions]:match("tandem.md$"))
 	assert(captured_env.policies == nil, "edit uses native tools")
