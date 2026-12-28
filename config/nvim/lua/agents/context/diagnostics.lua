@@ -137,6 +137,33 @@ function M.scope_label(kind, start_line, end_line)
 	return "highlighted lines " .. start_line .. "-" .. end_line
 end
 
+local function append_diagnostics(prompt_lines, bufnr, diagnostics)
+	if #diagnostics == 0 then
+		return
+	end
+
+	vim.list_extend(prompt_lines, { "", "Diagnostics:" })
+	for index, diagnostic in ipairs(diagnostics) do
+		table.insert(
+			prompt_lines,
+			string.format(
+				"%d. [%s] %s at %s",
+				index,
+				diagnostic_severity_label(diagnostic),
+				diagnostic_source_display(diagnostic),
+				diagnostic_position(diagnostic)
+			)
+		)
+		table.insert(prompt_lines, "   Message: " .. indent_multiline(diagnostic.message, "   "))
+		table.insert(prompt_lines, "   Source line: " .. diagnostic_source_line(bufnr, diagnostic))
+	end
+end
+
+function M.append_context(prompt_lines, start_line, end_line)
+	local bufnr = vim.api.nvim_get_current_buf()
+	append_diagnostics(prompt_lines, bufnr, get_diagnostics(bufnr, start_line, end_line))
+end
+
 local function build_context_lines(kind, diagnostics, start_line, end_line)
 	local bufnr = vim.api.nvim_get_current_buf()
 	local _, cursor_line, filetype, modified = util.buffer_file_context()
@@ -154,25 +181,7 @@ local function build_context_lines(kind, diagnostics, start_line, end_line)
 		table.insert(prompt_lines, "Diagnostic lines: " .. start_line .. "-" .. end_line)
 	end
 
-	vim.list_extend(prompt_lines, {
-		"",
-		"Diagnostics:",
-	})
-
-	for index, diagnostic in ipairs(diagnostics) do
-		table.insert(
-			prompt_lines,
-			string.format(
-				"%d. [%s] %s at %s",
-				index,
-				diagnostic_severity_label(diagnostic),
-				diagnostic_source_display(diagnostic),
-				diagnostic_position(diagnostic)
-			)
-		)
-		table.insert(prompt_lines, "   Message: " .. indent_multiline(diagnostic.message, "   "))
-		table.insert(prompt_lines, "   Source line: " .. diagnostic_source_line(bufnr, diagnostic))
-	end
+	append_diagnostics(prompt_lines, bufnr, diagnostics)
 
 	if not source.file_path then
 		vim.list_extend(prompt_lines, util.buffer_reference_lines(start_line, end_line))

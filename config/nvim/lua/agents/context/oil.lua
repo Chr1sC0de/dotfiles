@@ -1,4 +1,3 @@
-local chat = require("agents.chat")
 local util = require("agents.util")
 
 local M = {}
@@ -26,7 +25,7 @@ local function build_selection_entries(oil, bufnr, directory, start_line, end_li
 	return entries
 end
 
-function M.send_selection_context(text, start_line, end_line)
+function M.build_selection_context(text, start_line, end_line)
 	local bufnr = vim.api.nvim_get_current_buf()
 	if vim.bo[bufnr].filetype ~= "oil" then
 		return false
@@ -73,18 +72,7 @@ function M.send_selection_context(text, start_line, end_line)
 		"```",
 	})
 
-	if chat.paste(table.concat(prompt_lines, "\n")) then
-		util.notify(
-			"Sent Oil selection to Agent: "
-				.. util.repo_relative_path(directory)
-				.. ":"
-				.. start_line
-				.. "-"
-				.. end_line
-		)
-	end
-
-	return true
+	return prompt_lines, util.repo_relative_path(directory)
 end
 
 return M

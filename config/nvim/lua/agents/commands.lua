@@ -161,8 +161,13 @@ function M.setup(api)
 
 	vim.keymap.set("n", "<leader>ap", api.send_paragraph, { desc = "Agent: send the current paragraph" })
 
-	vim.keymap.set("n", "<leader>as", api.send_file, { desc = "Agent: send the current file as context" })
-	vim.keymap.set("x", "<leader>as", api.send_selection, { desc = "Agent: send selected text" })
+	vim.keymap.set("n", "<leader>as", api.send_file, { desc = "Agent: send file, diagnostics and optional message" })
+	vim.keymap.set(
+		"x",
+		"<leader>as",
+		api.send_selection,
+		{ desc = "Agent: send selection, diagnostics and optional message" }
+	)
 	vim.keymap.set("n", "<leader>al", api.send_line, { desc = "Agent: send the current line" })
 
 	vim.keymap.set("n", "<leader>aH", api.health, { desc = "Agent: check integration health" })
