@@ -2,6 +2,6 @@ return {
 	"esmuellert/codediff.nvim",
 	cmd = "CodeDiff",
 	keys = {
-		{ "<leader>ghd", ":DiffBanditGitCurrent<cr>", desc = "diff bandit: git current", silent = true },
+		{ "<leader>ghd", "<cmd>CodeDiff<cr>", desc = "CodeDiff: current file against HEAD", silent = true },
 	},
 }
