@@ -35,6 +35,14 @@ vim.lsp.config("clangd", {
 -- Optional: Only required if you need to update the language server settings
 
 vim.lsp.config("ty", {
+	capabilities = {
+		workspace = {
+			didChangeWatchedFiles = {
+				dynamicRegistration = true,
+				relativePatternSupport = true,
+			},
+		},
+	},
 	settings = {
 		ty = {
 			diagnosticMode = "workspace",
