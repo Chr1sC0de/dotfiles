@@ -6,9 +6,14 @@ local M = {}
 function M.project()
 	local path = vim.fn.getcwd()
 	local buf = vim.api.nvim_get_current_buf()
+	-- During launch the buffer already has an opencode:// name, but may
+	-- not yet have terminal buftype. Never treat that URI as a project path.
+	if vim.b[buf].opencode_chat and vim.b[buf].agent_project then
+		return vim.b[buf].agent_project
+	end
 	if vim.bo[buf].buftype == "" then
 		local name = vim.api.nvim_buf_get_name(buf)
-		if name ~= "" then
+		if name ~= "" and not name:match("^%a[%w+.-]*://") then
 			path = vim.fs.dirname(name)
 		end
 	end

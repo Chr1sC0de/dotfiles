@@ -168,6 +168,7 @@ function M.write_launch_metadata(session)
 		version = 1,
 		name = session.herdr_agent_name,
 		pane_id = session.herdr_pane_id,
+		managed_tab = session.managed_tab,
 		cwd = session.cwd,
 		tandem_root = session.tandem_root or session.cwd,
 		tandem_configured = true,
@@ -245,7 +246,7 @@ function M.prepare(session, agent_name)
 	session.herdr_agent_name = agent_name or M.agent_name(session.id, session.backend)
 	session.herdr_route_path = M.route_path(session.herdr_agent_name)
 	session.herdr_workspace_id = vim.env.HERDR_WORKSPACE_ID
-	session.herdr_tab_id = vim.env.HERDR_TAB_ID
+	session.herdr_host_tab_id = vim.env.HERDR_TAB_ID
 	session.herdr_host_pane_id = vim.env.HERDR_PANE_ID
 	-- New panes need the route before the agent starts. Existing panes keep
 	-- their current owner until the new terminal attachment is ready.
@@ -274,18 +275,17 @@ function M.report_host(session)
 	})
 end
 
-function M.pane_split_args(session)
+function M.tab_create_args(session)
 	local current_path = vim.env.PATH or ""
 	local wrapper_dir = session.herdr_wrapper_dir or M.lifecycle_wrapper_dir()
 	local wrapped_path = wrapper_dir .. (current_path ~= "" and (":" .. current_path) or "")
 	local args = {
-		"pane",
-		"split",
-		session.herdr_host_pane_id,
-		"--direction",
-		"right",
-		"--ratio",
-		"0.4",
+		"tab",
+		"create",
+		"--workspace",
+		assert(session.herdr_workspace_id or vim.env.HERDR_WORKSPACE_ID),
+		"--label",
+		"New agent",
 		"--cwd",
 		session.cwd,
 		"--env",
@@ -306,7 +306,7 @@ function M.pane_split_args(session)
 		"OPENCODE_HERDR_BIN=" .. session.herdr_real_bin,
 		"--env",
 		"PATH=" .. wrapped_path,
-		"--focus",
+		"--no-focus",
 	}
 	if session.tandem_env.XDG_STATE_HOME then
 		vim.list_extend(args, { "--env", "XDG_STATE_HOME=" .. session.tandem_env.XDG_STATE_HOME })
@@ -317,16 +317,21 @@ function M.pane_split_args(session)
 	return args
 end
 
-function M.parse_pane_split(output)
+function M.parse_tab_create(output)
 	local ok, response = pcall(vim.json.decode, output or "")
 	if not ok or type(response) ~= "table" or type(response.result) ~= "table" then
 		return nil, "invalid Herdr pane response"
 	end
-	local pane = response.result.pane or response.result.root_pane
-	if type(pane) ~= "table" or not pane.pane_id then
-		return nil, "Herdr pane response did not include a pane id"
+	local pane, tab = response.result.root_pane, response.result.tab
+	if
+		type(pane) ~= "table"
+		or type(pane.pane_id) ~= "string"
+		or type(tab) ~= "table"
+		or type(tab.tab_id) ~= "string"
+	then
+		return nil, "invalid Herdr tab response"
 	end
-	return pane.pane_id
+	return pane.pane_id, tab.tab_id
 end
 
 local function shell_is_ready(output)
@@ -434,60 +439,37 @@ function M.create_backing_agent(session, opts)
 		end
 		session.tandem_env = env
 	end
-	run(M.pane_split_args(session), {
+	run(M.tab_create_args(session), {
 		on_error = opts.on_error,
 		on_success = function(result)
-			local pane_id, err = M.parse_pane_split(result.stdout)
+			local pane_id, tab_id = M.parse_tab_create(result.stdout)
 			if not pane_id then
 				if opts.on_error then
-					opts.on_error(result, err)
+					opts.on_error(result, tab_id)
 				end
 				return
 			end
 			session.herdr_pane_id = pane_id
+			session.herdr_tab_id = tab_id
+			session.managed_tab = tab_id
 			M.report_host(session)
 			start_agent_when_available(session, {
 				on_error = function(start_result, message)
-					M.restore_host_view(session, function()
-						M.close_pane(session)
-						if opts.on_error then
-							opts.on_error(start_result, message)
-						end
-					end)
+					M.close_pane(session)
+					if opts.on_error then
+						opts.on_error(start_result, message)
+					end
 				end,
 				on_success = function(start_result)
 					if session.herdr_route_path and not M.write_launch_metadata(session) then
 						util.notify("Could not record Tandem launch configuration", vim.log.levels.WARN)
 					end
-					M.restore_host_view(session, function()
-						if opts.on_success then
-							opts.on_success(start_result)
-						end
-					end)
+					if opts.on_success then
+						opts.on_success(start_result)
+					end
 				end,
 			})
 		end,
-	})
-end
-
-function M.restore_host_view(session, callback)
-	local function zoom_host()
-		run({ "pane", "zoom", session.herdr_host_pane_id, "--on" }, {
-			on_error = function()
-				if callback then
-					callback()
-				end
-			end,
-			on_success = function()
-				if callback then
-					callback()
-				end
-			end,
-		})
-	end
-	run({ "pane", "focus", "--pane", session.herdr_pane_id, "--direction", "left" }, {
-		on_error = zoom_host,
-		on_success = zoom_host,
 	})
 end
 
@@ -549,7 +531,13 @@ function M.close_pane(session, opts)
 end
 
 function M.rename_tab(session, title)
-	if not session or not session.herdr_tab_id or not title or title == "" then
+	if
+		not session
+		or not session.managed_tab
+		or session.managed_tab ~= session.herdr_tab_id
+		or not title
+		or title == ""
+	then
 		return
 	end
 	run({ "tab", "rename", session.herdr_tab_id, title })
@@ -567,6 +555,7 @@ function M.filter_agents(agents, represented, opts)
 			and (agent.agent == "opencode" or agent.agent == "pi")
 			and (not opts.backend or agent.agent == opts.backend)
 			and not represented[name]
+			and (not opts.scope or opts.scope(agent))
 			and (not opts.tab_id or agent.tab_id == opts.tab_id)
 			and vim.fn.filereadable(M.route_path(name)) == 1
 		then

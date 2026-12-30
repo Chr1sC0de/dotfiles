@@ -1,4 +1,4 @@
-"""Opt-in real Herdr/Pi launch regression; creates and closes one owned pane.
+"""Opt-in real Herdr/Pi launch regression; creates and closes one background tab.
 
 No model request is made. Run inside Herdr: python3 -B tests/pi_herdr_smoke.py
 """
@@ -30,9 +30,7 @@ def main():
             ["herdr", *args], text=True, capture_output=True, check=check, timeout=35
         )
 
-    with tempfile.TemporaryDirectory(
-        prefix="pi-herdr-smoke-", dir="/tmp/opencode"
-    ) as tmp:
+    with tempfile.TemporaryDirectory(prefix="pi-herdr-smoke-") as tmp:
         base = Path(tmp)
         # An unreachable fixture endpoint ensures this test cannot use paid
         # credentials or submit a real request even if startup behavior changes.
@@ -70,19 +68,20 @@ def main():
             "PI_TELEMETRY": "0",
         }
         args = [
-            "pane",
-            "split",
-            "--current",
-            "--direction",
-            "down",
+            "tab",
+            "create",
+            "--workspace",
+            os.environ["HERDR_WORKSPACE_ID"],
             "--cwd",
             str(repo),
             "--no-focus",
         ]
         for key, value in env.items():
             args.extend(["--env", key + "=" + value])
-        pane = json.loads(herdr(*args).stdout)["result"]["pane"]["pane_id"]
+        created = json.loads(herdr(*args).stdout)["result"]
+        pane = created["root_pane"]["pane_id"]
         try:
+            assert not created["tab"]["focused"]
             for _ in range(100):
                 info = json.loads(herdr("pane", "process-info", "--pane", pane).stdout)[
                     "result"
@@ -113,6 +112,7 @@ def main():
             assert result.returncode == 0, result.stderr or result.stdout
             agent = json.loads(herdr("agent", "get", pane).stdout)["result"]["agent"]
             assert agent["agent"] == "pi", agent
+            assert agent["tab_id"] == created["tab"]["tab_id"]
             info = json.loads(herdr("pane", "process-info", "--pane", pane).stdout)[
                 "result"
             ]["process_info"]
@@ -127,6 +127,42 @@ def main():
                 for p in parents
                 if len(p["argv"]) > 1
             ), info
+            # Attach through a real Neovim terminal without sending any input.
+            probe = base / "attach.lua"
+            probe.write_text(
+                """
+vim.opt.runtimepath:prepend(vim.fn.getcwd() .. '/config/nvim')
+local session = {bufnr = vim.api.nvim_get_current_buf(), herdr_agent_name = arg[1]}
+local job = assert(require('agents.herdr').attach(session, function() end))
+assert(vim.wait(5000, function()
+    local lines = vim.api.nvim_buf_get_lines(session.bufnr, 0, -1, false)
+    return vim.trim(table.concat(lines, '')) ~= '' and vim.fn.jobwait({job}, 0)[1] == -1
+end), 'No live terminal output from background agent')
+vim.fn.jobstop(job)
+"""
+            )
+            subprocess.run(
+                [
+                    "nvim",
+                    "--headless",
+                    "-u",
+                    "NONE",
+                    "-i",
+                    "NONE",
+                    "-l",
+                    str(probe),
+                    agent["name"],
+                ],
+                check=True,
+                cwd=repo,
+                timeout=12,
+            )
+            assert (
+                json.loads(herdr("agent", "get", pane).stdout)["result"]["agent"][
+                    "name"
+                ]
+                == agent["name"]
+            )
             print(
                 "PASS: real managed Pi launch is detected as Pi with backend-neutral lifecycle cleanup",
                 flush=True,

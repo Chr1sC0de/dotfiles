@@ -12,7 +12,7 @@ local M = {}
 local CHAT_HELP_NAMESPACE = vim.api.nvim_create_namespace("opencode-chat-help")
 local CHAT_HELP =
 	" Agent: <leader>aa toggle · <leader>an new · <leader>ab sessions · <leader>aA attach · <C-\\><C-n> normal mode "
-local recent_scrollback
+local conversation = require("agents.conversation")
 local stop_task_timer
 local stop_pending_paste_timer
 local stop_paste_ready_timer
@@ -232,6 +232,7 @@ local function register_existing_buffer(bufnr)
 		herdr_pane_id = vim.b[bufnr].opencode_herdr_pane_id,
 		herdr_route_path = vim.b[bufnr].opencode_herdr_route_path,
 		herdr_tab_id = vim.b[bufnr].opencode_herdr_tab_id,
+		managed_tab = vim.b[bufnr].agent_managed_tab,
 		herdr_workspace_id = vim.b[bufnr].opencode_herdr_workspace_id,
 		title = vim.b[bufnr].opencode_title,
 	}
@@ -272,12 +273,6 @@ local function remove_session(bufnr, opts)
 	opts = opts or {}
 	local session = state.opencode_sessions[bufnr]
 
-	if session and session.title_job_id then
-		pcall(vim.fn.jobstop, session.title_job_id)
-	end
-	if session and session.title_output_path then
-		pcall(vim.fn.delete, session.title_output_path)
-	end
 	if session and not opts.keep_native_owner then
 		local key = native_key(session)
 		if state.native_session_owners[key] == session then
@@ -727,11 +722,16 @@ local function handle_decoded_hook_event(decoded)
 	local event_name = event.hook_event_name
 	if event.session_id then
 		local changed = session.native_session_id ~= event.session_id
+		if changed and session.native_session_id then
+			session.title = nil
+		end
 		session.native_session_id = event.session_id
-		session.native_session_path = event.session_path or session.native_session_path
+		session.native_session_path = event.session_path or (not changed and session.native_session_path or nil)
 		vim.b[session.bufnr].opencode_native_session_id = event.session_id
 		if changed then
 			agents.remember_native(session)
+			conversation.bind(session)
+			vim.b[session.bufnr].opencode_title = session.title
 		end
 	end
 	if event_name == "SessionStart" then
@@ -749,6 +749,9 @@ local function handle_decoded_hook_event(decoded)
 		set_task_status(session, "ERR", { source = "hook", error = event.error, notify = true })
 	elseif event_name == "Stop" then
 		local message = event.last_assistant_message
+		if session.job_id and type(message) == "string" and vim.trim(message) ~= "" then
+			conversation.completed(session)
+		end
 		if message_needs_user_input(message) then
 			mark_task_waiting(
 				session,
@@ -888,13 +891,6 @@ function M.display_title(session)
 	end
 
 	local title = session.title and session.title ~= "" and session.title or ("Chat #" .. session.id)
-	if session.title_status == "naming" then
-		return title .. " (naming...)"
-	end
-	if session.title_status == "failed" then
-		return title .. " (title failed)"
-	end
-
 	return title
 end
 
@@ -1047,8 +1043,8 @@ local function clean_title(title)
 	title = title:gsub("^%s*[\"'`]+", "")
 	title = title:gsub("[\"'`]+%s*$", "")
 	title = util.trim_whitespace(title):gsub("%s+", " ")
-	if #title > 48 then
-		title = util.trim_whitespace(title:sub(1, 48):gsub("%s+%S*$", ""))
+	if vim.fn.strchars(title) > 48 then
+		title = util.trim_whitespace(vim.fn.strcharpart(title, 0, 48):gsub("%s+%S*$", ""))
 	end
 
 	return title
@@ -1091,128 +1087,27 @@ function M.set_title(bufnr, title)
 		return false
 	end
 
-	session.title = title
-	session.title_status = nil
-	session.title_error = nil
-	vim.b[session.bufnr].opencode_title = title
-	pcall(vim.api.nvim_buf_set_name, session.bufnr, opencode_buffer_name(session.id, title))
-	if session.launch_mode == "herdr" then
-		herdr.rename_tab(session, title)
-	end
+	conversation.rename(session, title)
 	return true
 end
 
-function recent_scrollback(bufnr, max_lines)
-	local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-	if #lines > max_lines then
-		local trimmed = {}
-		for index = #lines - max_lines + 1, #lines do
-			table.insert(trimmed, lines[index])
-		end
-		lines = trimmed
-	end
-
-	return lines
+-- Apply metadata without treating a generated name as a manual override.
+function M.apply_title(session, title)
+	session.title = title
+	vim.b[session.bufnr].opencode_title = title
+	pcall(vim.api.nvim_buf_set_name, session.bufnr, opencode_buffer_name(session.id, title))
 end
 
-local function has_content(lines)
-	for _, line in ipairs(lines) do
-		if util.trim_whitespace(line) ~= "" then
-			return true
-		end
-	end
-
-	return false
-end
-
-local function title_prompt(session, lines)
-	return table.concat({
-		"Generate a short descriptive title for this Agent chat.",
-		"Output only the title.",
-		"Use 2 to 6 words.",
-		"Use plain ASCII.",
-		"Do not use quotes, markdown, trailing punctuation, or explanations.",
-		"",
-		"Workspace: " .. (session.cwd or ""),
-		"",
-		"Recent terminal scrollback:",
-		"```",
-		table.concat(lines, "\n"),
-		"```",
-	}, "\n")
-end
-
-local function collect_job_data(target, data)
-	if not data then
-		return
-	end
-
-	for _, line in ipairs(data) do
-		if line ~= "" then
-			table.insert(target, line)
-		end
-	end
-end
-
-local function title_from_output(output_path, stdout_lines)
-	local lines = {}
-	if vim.fn.filereadable(output_path) == 1 then
-		lines = vim.fn.readfile(output_path)
-	else
-		lines = stdout_lines
-	end
-
-	return clean_title(table.concat(lines, "\n"))
-end
-
----@param bufnr integer
----@return boolean
 function M.generate_title(bufnr)
-	local owner = session_for_buffer(bufnr)
-	local id = owner and owner.backend or "opencode"
-	if vim.fn.executable(id) ~= 1 then
-		util.notify(id .. " executable was not found on PATH", vim.log.levels.ERROR)
-		return false
-	end
-
 	local session = session_for_buffer(bufnr)
-	if not session_is_running(session) then
-		util.notify("Agent target buffer is not live", vim.log.levels.WARN)
-		return false
-	end
-	if session.title_status == "naming" then
-		util.notify("Agent chat title is already being generated", vim.log.levels.WARN)
-		return false
-	end
-
-	local lines = recent_scrollback(session.bufnr, 200)
-	if not has_content(lines) then
-		util.notify("No Agent scrollback to name", vim.log.levels.WARN)
-		return false
-	end
-
-	session.title_status = "naming"
-	session.title_error = nil
-	session.title_job_id = backend.generate(title_prompt(session, lines), session.cwd, function(code, output, err)
-		if state.opencode_sessions[bufnr] ~= session then
-			return
-		end
-		session.title_job_id = nil
-		if code == 0 and M.set_title(bufnr, output) then
-			util.notify("Named Agent chat: " .. session.title)
-		else
-			session.title_status = "failed"
-			session.title_error = err
-			util.notify("Failed to name Agent chat", vim.log.levels.WARN)
-		end
-		refresh_chat_panel()
-	end, id == "opencode" and constants.OPENCODE_TITLE_MODEL or nil, id)
-	refresh_chat_panel()
-	return session.title_job_id ~= nil
+	return session ~= nil and conversation.generate(session, true)
 end
 
 local function initialize_chat_buffer(session)
 	local buf = session.bufnr
+	conversation.bind(session)
+	vim.b[buf].opencode_title = session.title
+	vim.b[buf].agent_managed_tab = session.managed_tab
 	state.opencode_sessions[buf] = session
 	append_to_order(buf)
 
@@ -1260,6 +1155,7 @@ local function write_herdr_buffer_vars(session)
 	vim.b[session.bufnr].opencode_herdr_pane_id = session.herdr_pane_id
 	vim.b[session.bufnr].opencode_herdr_route_path = session.herdr_route_path
 	vim.b[session.bufnr].opencode_herdr_tab_id = session.herdr_tab_id
+	vim.b[session.bufnr].agent_managed_tab = session.managed_tab
 	vim.b[session.bufnr].opencode_herdr_workspace_id = session.herdr_workspace_id
 end
 
@@ -1448,7 +1344,7 @@ local function fail_herdr_launch(session, message)
 end
 
 local function start_herdr_chat(session)
-	util.notify("Opening an agent split and waiting for the agent to become ready...")
+	util.notify("Starting agent in a background tab…")
 	herdr.create_backing_agent(session, {
 		on_error = function(_, message)
 			fail_herdr_launch(session, message)
@@ -1458,13 +1354,14 @@ local function start_herdr_chat(session)
 				herdr.close_pane(session)
 				return
 			end
+			conversation.bind(session)
 			write_herdr_buffer_vars(session)
 			if not start_herdr_attachment(session) then
 				herdr.close_pane(session)
 				fail_herdr_launch(session, "could not attach the Neovim terminal")
 				return
 			end
-			util.notify("Agent is ready; returned to the Neovim pane")
+			util.notify("Agent is ready")
 		end,
 	})
 end
@@ -1850,6 +1747,7 @@ local function attach_existing_agent(agent, previous_session, external)
 
 	session.external_attachment = external == true
 	local metadata = herdr.launch_metadata(agent)
+	session.managed_tab = metadata and metadata.managed_tab
 	session.tandem_configured = metadata ~= nil
 	session.tandem_root = metadata and metadata.tandem_root
 	if external then
@@ -2043,10 +1941,15 @@ local function select_target_agent(resolution, candidates, callback)
 	end
 
 	vim.ui.select(candidates, {
-		prompt = "Attach agent in this Herdr tab",
+		prompt = "Attach agent in this workspace or worktree",
 		format_item = function(agent)
 			local cwd = vim.fn.fnamemodify(agent.foreground_cwd or agent.cwd or "", ":~")
-			return string.format("%s  [%s]  %s", agent.name, agent.agent_status or "unknown", cwd)
+			local title = conversation.get({
+				backend = agent.agent,
+				herdr_agent_name = agent.name,
+				herdr_pane_id = agent.pane_id,
+			}).name
+			return string.format("%s  [%s]  %s", title or agent.name, agent.agent_status or "unknown", cwd)
 		end,
 	}, function(choice)
 		if not choice then
@@ -2101,7 +2004,7 @@ local function begin_target_resolution(resolution)
 				return
 			end
 
-			-- Explicit remembered identity takes priority over tab-local discovery.
+			-- Explicit remembered identity takes priority over workspace discovery.
 			-- A successful listing distinguishes a stale record from a transport error.
 			local remembered = attachment.load(resolution.project, resolution.backend)
 			local candidates = {}
@@ -2115,7 +2018,7 @@ local function begin_target_resolution(resolution)
 				candidates = herdr.filter_agents(
 					live_agents,
 					represented,
-					{ tab_id = vim.env.HERDR_TAB_ID, backend = resolution.backend }
+					{ scope = require("agents.workspace").scope(resolution.project), backend = resolution.backend }
 				)
 			end
 			if #candidates == 0 then

@@ -11,6 +11,9 @@ vim.g.opencode_chat_test = true
 local chat = require("agents.chat")
 local herdr = require("agents.herdr")
 local state = require("agents.state")
+require("agents.selection").get = function()
+	return "opencode"
+end
 
 vim.notify = function() end
 
@@ -197,7 +200,7 @@ tests["queued paste does not start its readiness fallback before attachment"] = 
 	vim.api.nvim_buf_delete(session.bufnr, { force = true })
 end
 
-tests["concurrent sends share same-tab discovery and reattach once"] = function()
+tests["concurrent sends share workspace discovery and reattach once"] = function()
 	reset_state()
 	local bufnr = vim.api.nvim_create_buf(false, true)
 	local attached_session = {
@@ -222,7 +225,9 @@ tests["concurrent sends share same-tab discovery and reattach once"] = function(
 		list_opts = opts
 	end
 	herdr.filter_agents = function(agents, _, opts)
-		assert_equal(opts.tab_id, vim.env.HERDR_TAB_ID, "current tab filter")
+		if opts then
+			assert_equal(type(opts.scope), "function", "workspace filter")
+		end
 		return agents
 	end
 	chat._test.attach_existing_agent = function(agent)
@@ -244,7 +249,7 @@ tests["concurrent sends share same-tab discovery and reattach once"] = function(
 	vim.api.nvim_buf_delete(bufnr, { force = true })
 end
 
-tests["multiple same-tab sessions use the picker choice"] = function()
+tests["multiple workspace sessions use the picker choice"] = function()
 	reset_state()
 	local bufnr = vim.api.nvim_create_buf(false, true)
 	local attached_session = {
@@ -290,7 +295,7 @@ tests["multiple same-tab sessions use the picker choice"] = function()
 	vim.api.nvim_buf_delete(bufnr, { force = true })
 end
 
-tests["toggle reattaches and focuses a unique same-tab session"] = function()
+tests["toggle reattaches and focuses a unique workspace session"] = function()
 	reset_state()
 	local source_bufnr = vim.api.nvim_create_buf(false, true)
 	local target_bufnr = vim.api.nvim_create_buf(false, true)
@@ -312,7 +317,7 @@ tests["toggle reattaches and focuses a unique same-tab session"] = function()
 		return true
 	end
 	herdr.list_agents = function(opts)
-		opts.on_success({ { name = "same-tab" } })
+		opts.on_success({ { name = "workspace" } })
 	end
 	herdr.filter_agents = function(agents)
 		return agents

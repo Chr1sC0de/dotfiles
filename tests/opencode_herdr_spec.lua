@@ -32,25 +32,24 @@ tests["agent names are valid and bounded"] = function()
 	assert_equal(#name <= 32, true, "agent name length")
 end
 
-tests["chat split targets the Neovim pane and starts focused"] = function()
-	local args = herdr.pane_split_args({
+tests["chat creates an unfocused workspace tab"] = function()
+	local args = herdr.tab_create_args({
 		tandem_env = { OPENCODE_CONFIG_CONTENT = "{}" },
 		opencode_real_bin = "/usr/local/bin/opencode",
 		cwd = "/tmp/project with spaces",
+		herdr_workspace_id = "w7",
 		herdr_host_pane_id = "w7:p1",
 		herdr_real_bin = "/usr/local/bin/herdr",
 		herdr_route_path = "/tmp/opencode.route",
 		herdr_wrapper_dir = "/tmp/opencode-wrapper",
 	})
-	assert_equal(args[1], "pane", "command group")
-	assert_equal(args[2], "split", "command")
-	assert_equal(args[3], "w7:p1", "host pane")
-	assert_contains(args, "right", "direction")
-	assert_contains(args, "0.4", "ratio")
+	assert_equal(args[1], "tab", "command group")
+	assert_equal(args[2], "create", "command")
+	assert_contains(args, "w7", "workspace")
 	assert_contains(args, "/tmp/project with spaces", "cwd")
 	assert_contains(args, "OPENCODE_NVIM_STATE_FILE=/tmp/opencode.route", "route env")
 	assert_contains(args, "OPENCODE_THREAD_ID=", "thread reset")
-	assert_contains(args, "--focus", "startup visibility")
+	assert_contains(args, "--no-focus", "startup visibility")
 end
 
 tests["managed attachments move the hook and Tandem together, not on a failed start"] = function()
@@ -77,8 +76,9 @@ tests["managed attachments move the hook and Tandem together, not on a failed st
 		local original = session(1, backend)
 		original.tandem_env = { TANDEM_BIN = "/path with spaces/tandem", TANDEM_ROOT = root }
 		assert(herdr.prepare(original))
+		original.herdr_workspace_id = "w1"
 		original.herdr_host_pane_id = "w1:p1"
-		local args = herdr.pane_split_args(original)
+		local args = herdr.tab_create_args(original)
 		assert_contains(args, "TANDEM_BIN=" .. original.herdr_wrapper_dir .. "/agent-tandem", "route wrapper")
 		assert_contains(args, "TANDEM_REAL_BIN=/path with spaces/tandem", "real CLI")
 		local path = original.herdr_route_path
@@ -121,25 +121,27 @@ tests["managed attachments move the hook and Tandem together, not on a failed st
 	tandem.status, vim.fn.jobstart, vim.fn.jobwait = status, jobstart, jobwait
 end
 
-tests["pane split response yields the backing pane"] = function()
-	local pane_id = herdr.parse_pane_split(vim.json.encode({ result = { pane = { pane_id = "w7:p9" } } }))
+tests["tab create response yields the backing pane"] = function()
+	local pane_id = herdr.parse_tab_create(
+		vim.json.encode({ result = { tab = { tab_id = "w7:t3" }, root_pane = { pane_id = "w7:p9" } } })
+	)
 	assert_equal(pane_id, "w7:p9", "pane id")
-	local missing, err = herdr.parse_pane_split("{}")
+	local missing, err = herdr.parse_tab_create("{}")
 	assert_equal(missing, nil, "invalid response")
 	assert_equal(type(err), "string", "invalid response message")
 end
 
-tests["chat launch starts visibly then returns to and zooms Neovim"] = function()
+tests["chat launch leaves host focus and layout alone"] = function()
 	local calls = {}
 	herdr._test.run = function(args, opts)
 		table.insert(calls, args)
 		local command = args[1] .. " " .. args[2]
-		if command == "pane split" then
+		if command == "tab create" then
 			opts.on_success({
 				code = 0,
 				stderr = "",
 				stdout = vim.json.encode({
-					result = { pane = { pane_id = "w7:p9" } },
+					result = { tab = { tab_id = "w7:t3" }, root_pane = { pane_id = "w7:p9" } },
 				}),
 			})
 		elseif command == "pane process-info" then
@@ -162,6 +164,7 @@ tests["chat launch starts visibly then returns to and zooms Neovim"] = function(
 		opencode_real_bin = "/usr/bin/opencode",
 		cwd = "/tmp/project",
 		herdr_agent_name = "nvim-opencode-td-123-1",
+		herdr_workspace_id = "w7",
 		herdr_host_pane_id = "w7:p1",
 		herdr_real_bin = "/usr/bin/herdr",
 		herdr_route_path = "/tmp/route",
@@ -175,7 +178,7 @@ tests["chat launch starts visibly then returns to and zooms Neovim"] = function(
 	herdr._test.run = nil
 
 	assert_equal(session.herdr_pane_id, "w7:p9", "created pane")
-	assert_equal(calls[1][1], "pane", "split first")
+	assert_equal(session.herdr_tab_id, "w7:t3", "backing tab")
 	assert_equal(calls[2], {
 		"pane",
 		"report-metadata",
@@ -189,8 +192,7 @@ tests["chat launch starts visibly then returns to and zooms Neovim"] = function(
 	assert_equal(calls[4][1], "agent", "agent fourth")
 	assert_contains(calls[4], "--standalone", "private backend through Herdr")
 	assert_contains(calls[1], "OPENCODE_CONFIG_CONTENT={}", "launch configuration forwarded")
-	assert_equal(calls[5], { "pane", "focus", "--pane", "w7:p9", "--direction", "left" }, "focus host")
-	assert_equal(calls[6], { "pane", "zoom", "w7:p1", "--on" }, "zoom host")
+	assert_equal(#calls, 4, "no focus or zoom commands")
 	assert_equal(ready, true, "ready callback")
 end
 
@@ -222,11 +224,13 @@ tests["chat launch retries while Herdr still considers the new pane busy"] = fun
 	local failed = false
 	herdr._test.run = function(args, opts)
 		local command = args[1] .. " " .. args[2]
-		if command == "pane split" then
+		if command == "tab create" then
 			opts.on_success({
 				code = 0,
 				stderr = "",
-				stdout = vim.json.encode({ result = { pane = { pane_id = "w7:p10" } } }),
+				stdout = vim.json.encode({
+					result = { tab = { tab_id = "w7:t3" }, root_pane = { pane_id = "w7:p10" } },
+				}),
 			})
 		elseif command == "pane process-info" then
 			opts.on_success({
@@ -258,6 +262,7 @@ tests["chat launch retries while Herdr still considers the new pane busy"] = fun
 		opencode_real_bin = "/usr/bin/opencode",
 		cwd = "/tmp/project",
 		herdr_agent_name = "nvim-opencode-td-123-busy",
+		herdr_workspace_id = "w7",
 		herdr_host_pane_id = "w7:p1",
 		herdr_real_bin = "/usr/bin/herdr",
 		herdr_route_path = "/tmp/route-busy",

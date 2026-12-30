@@ -4,6 +4,18 @@ local state = require("agents.state")
 local util = require("agents.util")
 
 local M = {}
+local conversation = require("agents.conversation")
+local function current()
+	local win = state.opencode_chat_buffers_win
+	if not util.is_valid_window(win) then
+		return
+	end
+	local buf = state.opencode_chat_line_to_buf[vim.api.nvim_win_get_cursor(win)[1]]
+	if buf then
+		return chat.session(buf)
+	end
+end
+local summary = conversation.popup(current)
 
 function M.close_preview()
 	if util.is_valid_window(state.opencode_chat_preview_win) then
@@ -13,6 +25,7 @@ function M.close_preview()
 end
 
 function M.close()
+	summary.close()
 	if util.is_valid_window(state.opencode_chat_buffers_win) then
 		vim.api.nvim_win_close(state.opencode_chat_buffers_win, true)
 	end
@@ -220,20 +233,37 @@ local function ensure_chat_buffers_buffer()
 	vim.keymap.set("n", "q", M.close, opts)
 	vim.keymap.set("n", "<Esc>", M.close, opts)
 	vim.keymap.set("n", "r", M.refresh_open, opts)
-	vim.keymap.set("n", "R", resync_selected_chat, opts)
+	vim.keymap.set("n", "gr", resync_selected_chat, opts)
+	vim.keymap.set("n", "R", function()
+		local s = current()
+		if s then
+			conversation.prompt(s)
+		end
+	end, opts)
+	vim.keymap.set("n", "K", function()
+		summary.toggle(false)
+	end, opts)
+	vim.keymap.set("n", "gK", function()
+		summary.toggle(true)
+	end, opts)
+	vim.api.nvim_create_autocmd("CursorMoved", { buffer = state.opencode_chat_buffers_buf, callback = summary.refresh })
+	vim.api.nvim_create_autocmd("BufWinLeave", { buffer = state.opencode_chat_buffers_buf, callback = summary.close })
 	vim.keymap.set("n", "<CR>", open_selected_chat, opts)
 	vim.keymap.set("n", "s", switch_selected_chat_target, opts)
 	vim.keymap.set("n", "n", create_chat, opts)
 	vim.keymap.set("n", "a", attach_chat, opts)
-	vim.keymap.set("n", "d", delete_selected_chat, opts)
+	vim.keymap.set("n", "D", delete_selected_chat, opts)
+	vim.keymap.set("n", "d", function()
+		local s = current()
+		if s and s.launch_mode == "herdr" then
+			chat.detach(s.bufnr)
+			M.refresh_open()
+		end
+	end, opts)
 	vim.keymap.set("n", "t", title_selected_chat, opts)
 	vim.keymap.set("n", "p", preview_selected_chat, opts)
 
 	return state.opencode_chat_buffers_buf
-end
-
-local function session_age(session)
-	return math.max(os.time() - (session.started_at or os.time()), 0) .. "s"
 end
 
 local function session_cwd(session)
@@ -244,7 +274,7 @@ local function build_chat_buffers_lines()
 	local lines = {
 		"Agent Chat Buffers",
 		"",
-		"Keys: <CR> open  s switch  n new  a attach  d delete  t title  p preview  r refresh  R resync  q close",
+		"Keys: <CR> open  s switch  n new  a attach  d detach  D delete  K summary  R rename  p preview  gr resync  q close",
 		"",
 	}
 	state.opencode_chat_line_to_buf = {}
@@ -260,43 +290,20 @@ local function build_chat_buffers_lines()
 		return lines
 	end
 
-	table.insert(
-		lines,
-		string.format(
-			"%-4s %-6s %-9s %-7s %-6s %-6s %-8s %-30s %-28s %s",
-			"ID",
-			"Status",
-			"Launch",
-			"IPC",
-			"Active",
-			"Buffer",
-			"Age",
-			"Title",
-			"CWD",
-			"Name"
-		)
-	)
+	local fmt = "%-2s %-42s %-10s %-8s %-10s %-7s %s"
+	table.insert(lines, string.format(fmt, "", "Conversation", "Backend", "Status", "Launch", "IPC", "Directory"))
 	state.opencode_chat_line_highlights[#lines] = "Type"
-
 	local active_buf = chat.active_bufnr()
 	for _, session in ipairs(sessions) do
-		local name = vim.api.nvim_buf_get_name(session.bufnr)
-		local active = session.bufnr == active_buf and "yes" or ""
-		local status = chat.task_status_label(session)
-		local launch = chat.launch_status_label(session)
-		local ipc = chat.ipc_status_label(session)
 		local line = string.format(
-			"%-4d %-6s %-9s %-7s %-6s %-6d %-8s %-30s %-28s %s",
-			session.id,
-			status,
-			launch,
-			ipc,
-			active,
-			session.bufnr,
-			session_age(session),
-			util.trim_display("[" .. (session.backend or "opencode") .. "] " .. chat.display_title(session), 30),
-			util.trim_display(session_cwd(session), 28),
-			util.trim_display(name, 42)
+			fmt,
+			session.bufnr == active_buf and "*" or "",
+			vim.fn.strcharpart(chat.display_title(session), 0, 41),
+			session.backend or "opencode",
+			chat.task_status_label(session),
+			chat.launch_status_label(session),
+			chat.ipc_status_label(session),
+			session_cwd(session)
 		)
 		table.insert(lines, line)
 		state.opencode_chat_line_to_buf[#lines] = session.bufnr
@@ -381,6 +388,7 @@ function M.render()
 
 	if util.is_valid_window(state.opencode_chat_buffers_win) then
 		vim.api.nvim_win_set_config(state.opencode_chat_buffers_win, chat_buffers_float_config())
+		summary.refresh()
 	end
 end
 

@@ -104,9 +104,8 @@ prepared message while preserving staged changes. Press `q` or `<Esc>` to close
 the popup without discarding the prepared message. `:AgentCommit` remains
 available when no review is needed.
 
-When Neovim runs inside Herdr, each new chat starts as a real agent using the selected backend in a
-right-hand split of Neovim's current tab. The split remains visible until the
-shell and agent are ready; Neovim then regains focus and its pane is zoomed.
+Inside Herdr, `<leader>an` starts the selected backend in a new background tab
+in the current workspace, without changing the editor's splits, focus or zoom.
 Lifecycle notifications report startup, readiness, and failure. The Neovim
 chat buffer displays the terminal through `herdr agent attach` and includes a
 virtual keybinding header, so the attached buffer remains the primary chat UI
@@ -150,10 +149,25 @@ remain tool-free. The local `opencode-plugin/` only forwards Neovim status
 notifications for OpenCode; `pi-extension/` supplies Pi lifecycle events.
 Both use their native shell tool for Tandem editing.
 
-`<leader>aA` opens a searchable attachment picker with the same live pane previews
-as `<leader>wd`. Press Enter to attach/open; in normal mode, `d` detaches,
-`o` goes to the agent, and `r` refreshes. Rows show attachment, Tandem launch
-configuration (not a live per-agent connection), and hook status.
+`<leader>aA` lists agents in the same Herdr workspace **or** Git worktree.
+`Ctrl-a` switches between local and all agents in insert or normal mode. A filled
+circle marks an attachment to this editor; `Here` in the global view means local,
+not necessarily attached. Enter opens the selection. In normal mode, `p` toggles
+the terminal preview, `o` navigates to Herdr, `d` detaches, `D` terminates a
+dedicated managed agent after confirmation, and `r` refreshes.
+
+In this picker and `<leader>ab`, use `R` to rename, `K` to toggle a conversation
+summary and `gK` to force a refresh. Moving the cursor reads only cached summaries.
+The session panel uses `gr` for hook resync and `D` for confirmed deletion.
+Renaming a managed agent updates its dedicated tab, not its routing ID.
+
+After the first completed exchange, Pi/OpenCode can make one additional text-only
+model request for a name and summary. `K` refreshes missing or stale summaries.
+The prompt includes recent Pi message text when available, otherwise terminal
+scrollback. Names and summaries are stored in `stdpath("state")/opencode/conversations/`.
+Set `vim.g.agent_auto_summary = false` to disable automatic requests. Set
+`vim.g.agent_summary_models = { pi = "provider/model", opencode = "provider/model" }`
+to choose lightweight models; omitted entries use the backend default.
 
 Attaching an agent with `<leader>aA` remembers its identity per backend for the current project
 (each Git worktree is separate). `<leader>aa` returns to that attachment, including

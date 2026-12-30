@@ -9,7 +9,9 @@ local dashboard = require("agents.agent_dashboard")
 local function equal(a, b)
 	assert(vim.deep_equal(a, b), vim.inspect(a) .. " != " .. vim.inspect(b))
 end
+vim.env.HERDR_WORKSPACE_ID = "w1"
 local external = {
+	workspace_id = "w1",
 	name = "external",
 	agent = "opencode",
 	agent_pane_id = "w1:p1",
@@ -20,6 +22,8 @@ local external = {
 	raw_agent = {},
 }
 local managed = {
+	tab_id = "w2:t1",
+	workspace_id = "w2",
 	name = "managed",
 	agent = "opencode",
 	agent_pane_id = "w2:p1",
@@ -44,7 +48,7 @@ herdr.available = function()
 end
 herdr.launch_metadata = function(agent)
 	if agent.name == "managed" then
-		return { tandem_configured = true }
+		return { tandem_configured = true, managed_tab = "w2:t1" }
 	end
 end
 local connected = true
@@ -70,8 +74,30 @@ end
 settle()
 assert(picker.title:find("Editor Tandem: connected", 1, true))
 equal(picker.opts.preview, navigation.preview_agent)
+equal(picker:count(), 1)
+equal(dashboard._test.selected().name, "external")
+picker:action("toggle_scope")
+settle()
+equal(picker:count(), 2)
 picker.list:move(2, true)
 equal(dashboard._test.selected().name, "managed")
+local original_input = vim.ui.input
+local answer, closed = "cancel", nil
+vim.ui.input = function(_, cb)
+	cb(answer)
+end
+herdr.close_pane = function(s)
+	closed = s.herdr_pane_id
+end
+herdr.get_agent = function(_, cb)
+	cb({ name = "managed", pane_id = "w2:p1", tab_id = "w2:t1" })
+end
+picker:action("terminate_agent")
+equal(closed, nil)
+answer = "delete"
+picker:action("terminate_agent")
+equal(closed, "w2:p1")
+vim.ui.input = original_input
 dashboard.refresh()
 callback({ external, managed })
 settle()
@@ -99,15 +125,26 @@ dashboard.close()
 pending({}) -- A late response must not recreate the closed dashboard.
 equal(picker.closed, true)
 dashboard.open()
-callback({ external })
+callback({ external, managed })
 picker = Snacks.picker.get()[1]
 settle()
+equal(picker:count(), 1)
 local attach_target
 chat.attach_agent = function(target)
 	attach_target = target
 end
 picker.opts.confirm(picker, picker:current())
 equal(attach_target, "external")
+dashboard.close()
+dashboard.open()
+callback({ managed })
+picker = Snacks.picker.get()[1]
+settle()
+equal(picker:count(), 0)
+assert(picker.title:find("No local agents", 1, true))
+picker:action("toggle_scope")
+settle()
+equal(picker:count(), 1)
 dashboard.close()
 local api = require("agents")
 require("agents.commands").setup(api)
