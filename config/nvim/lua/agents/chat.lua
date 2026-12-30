@@ -5,6 +5,7 @@ local util = require("agents.util")
 local tandem = require("agents.tandem")
 local backend = require("agents.backend")
 local attachment = require("agents.attachment")
+local idle = require("agents.idle")
 local agents = require("agents.selection")
 
 --- Utility functions for launching and interacting with Agent terminal chat buffers.
@@ -283,6 +284,7 @@ local function remove_session(bufnr, opts)
 		stop_task_timer(session)
 		stop_pending_paste_timer(session)
 		stop_paste_ready_timer(session)
+		idle.stop(session)
 		session.pending_pastes = nil
 	end
 
@@ -1268,6 +1270,7 @@ handle_herdr_attachment_exit = function(session, exited_job_id, code)
 		if not current or current.job_id ~= exited_job_id then
 			return
 		end
+		idle.stop(current)
 		current.job_id = nil
 		current.paste_ready = false
 		if util.is_valid_buffer(current.bufnr) then
@@ -1439,6 +1442,7 @@ function M.create(opts)
 
 	initialize_chat_buffer(session)
 	if not opts.background then
+		idle.start(session)
 		-- Select immediately: asynchronous startup may finish after the user
 		-- has returned to a source buffer. Sends should queue on this chat.
 		sync_active_state(session)
@@ -1777,6 +1781,9 @@ local function attach_existing_agent(agent, previous_session, external)
 	end
 
 	local attached, err = start_herdr_attachment(session)
+	if attached then
+		idle.start(session)
+	end
 	if not attached then
 		session.launch_status = "detached"
 		write_herdr_buffer_vars(session)
