@@ -1,3 +1,36 @@
+vim.keymap.set("n", "gf", function()
+	local count = vim.v.count1
+	local function native_gf()
+		vim.cmd.normal({ count .. "gf", bang = true })
+	end
+
+	local client = vim.lsp.get_clients({ bufnr = 0, name = "marksman", method = "textDocument/definition" })[1]
+	if not client then
+		return native_gf()
+	end
+
+	local win = vim.api.nvim_get_current_win()
+	local params = vim.lsp.util.make_position_params(win, client.offset_encoding)
+	local sent = client:request("textDocument/definition", params, function(err, result, ctx)
+		-- Don't navigate if the cursor moved while Marksman was responding.
+		if vim.api.nvim_get_current_win() ~= win or vim.api.nvim_get_current_buf() ~= ctx.bufnr then
+			return
+		end
+		local current = vim.lsp.util.make_position_params(win, client.offset_encoding)
+		if not vim.deep_equal(current.position, params.position) then
+			return
+		end
+		local location = result and (result.uri and result or result[1])
+		if err or not location then
+			return native_gf()
+		end
+		vim.lsp.util.show_document(location, client.offset_encoding, { focus = true })
+	end, 0)
+	if not sent then
+		native_gf()
+	end
+end, { buffer = true, desc = "Follow Markdown link with Marksman or open file" })
+
 -- Add the key mappings only for Markdown files in a zk notebook.
 local function check_zk()
 	if vim.fn.executable("zk") == 1 then
