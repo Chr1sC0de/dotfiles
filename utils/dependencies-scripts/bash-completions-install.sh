@@ -24,7 +24,7 @@ install_completion() {
 	# Older distro binaries may not support completion generation.
 	if "$@" >"$file" && [[ -s $file ]] && bash -n "$file"; then
 		printf '\n%s\n' "$marker" >>"$file"
-		mv -f "$file" "$dest"
+		cmp -s "$file" "$dest" || mv -f "$file" "$dest"
 	else
 		printf 'Could not generate Bash completion for %s\n' "$name" >&2
 	fi

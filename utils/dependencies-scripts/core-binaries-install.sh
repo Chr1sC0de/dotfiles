@@ -24,7 +24,8 @@ install_release() {
 	local directory="$tmp/$name" installed expected="${2#v}"
 	expected=${expected#jq-}
 	if [[ -x $bin/$name ]]; then
-		installed=$("$bin/$name" --version | head -1)
+		installed=$("$bin/$name" --version)
+		installed=${installed%%$'\n'*}
 		installed=${installed#jq-}
 		installed=${installed#* }
 		installed=${installed%% *}
@@ -47,16 +48,19 @@ install_release() {
 	rm -f "$bin/$name"
 	install -m 755 "$directory/$name" "$bin/$name"
 }
+bat_version=v0.27.0
+fd_version=v10.5.2
+rg_version=16.0.0
 pids=()
-install_release jq jq-1.7.1 jqlang/jq "jq-linux-$jq_arch" jq &
+install_release jq jq-1.8.2 jqlang/jq "jq-linux-$jq_arch" jq &
 pids+=("$!")
-install_release bat v0.25.0 sharkdp/bat "bat-v0.25.0-$arch-unknown-linux-gnu.tar.gz" "bat-v0.25.0-$arch-unknown-linux-gnu/bat" &
+install_release bat "$bat_version" sharkdp/bat "bat-$bat_version-$arch-unknown-linux-gnu.tar.gz" "bat-$bat_version-$arch-unknown-linux-gnu/bat" &
 pids+=("$!")
-install_release fd v10.2.0 sharkdp/fd "fd-v10.2.0-$arch-unknown-linux-gnu.tar.gz" "fd-v10.2.0-$arch-unknown-linux-gnu/fd" &
+install_release fd "$fd_version" sharkdp/fd "fd-$fd_version-$arch-unknown-linux-gnu.tar.gz" "fd-$fd_version-$arch-unknown-linux-gnu/fd" &
 pids+=("$!")
 rg_target="$arch-unknown-linux-gnu"
 [[ $arch != x86_64 ]] || rg_target=x86_64-unknown-linux-musl
-install_release rg 14.1.1 BurntSushi/ripgrep "ripgrep-14.1.1-$rg_target.tar.gz" "ripgrep-14.1.1-$rg_target/rg" &
+install_release rg "$rg_version" BurntSushi/ripgrep "ripgrep-$rg_version-$rg_target.tar.gz" "ripgrep-$rg_version-$rg_target/rg" &
 pids+=("$!")
 status=0
 for pid in "${pids[@]}"; do

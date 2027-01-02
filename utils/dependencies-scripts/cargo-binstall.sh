@@ -1,3 +1,8 @@
 #!/usr/bin/env bash
 
-curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+set -euo pipefail
+version=1.31.0
+bin="${CARGO_HOME:-$HOME/.cargo}/bin/cargo-binstall"
+if [[ ! -x $bin || $("$bin" -V) != "$version" ]]; then
+	curl -fsSL "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$version/install-from-binstall-release.sh" | BINSTALL_VERSION="$version" bash
+fi

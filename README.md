@@ -23,6 +23,18 @@ GitHub releases. It also installs [Delta](https://github.com/dandavison/delta) i
 missing; an already-provisioned system skips APT entirely for default dependencies.
 Non-root installation requires sudo access.
 
+To sync installed tools to the versions pinned in `utils/dependencies-scripts/`,
+run the same command from the repository root after pulling changes:
+
+```bash
+bash utils/dependencies-install-all.sh
+```
+
+Pins are exact: a newer local version can be replaced by an older repo version.
+This also sets the default Node version in nvm. Open a new shell afterwards.
+`--all` adds optional installers; it is not required for updates. The command
+is not a system-wide upgrade and does not manage Snap or Mason packages.
+
 To use Debian packages for jq, bat, ripgrep, and fd instead:
 
 ```bash

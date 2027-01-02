@@ -23,10 +23,17 @@ else
 		ln -sf "$(command -v batcat)" "$HOME/.local/bin/bat"
 	fi
 fi
-if [[ ! -d $HOME/.fzf/.git ]]; then
-	git clone --depth 1 https://github.com/junegunn/fzf.git "$HOME/.fzf"
+fzf_version=0.77.0
+fzf_dir="$HOME/.fzf"
+if [[ ! -d $fzf_dir/.git ]]; then
+	git clone --depth 1 --branch "v$fzf_version" https://github.com/junegunn/fzf.git "$fzf_dir"
+elif ! git -C "$fzf_dir" tag --points-at HEAD | grep -Fx "v$fzf_version" >/dev/null; then
+	git -C "$fzf_dir" fetch --depth 1 origin tag "v$fzf_version"
+	git -C "$fzf_dir" checkout --detach "v$fzf_version"
 fi
-"$HOME/.fzf/install" --all --no-bash
+if [[ ! -x $fzf_dir/bin/fzf || $("$fzf_dir/bin/fzf" --version) != "$fzf_version "* ]]; then
+	"$fzf_dir/install" --all --no-bash
+fi
 if [[ ! -d $HOME/.tmux/plugins/tpm/.git ]]; then
 	git clone --depth 1 https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
 fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-version=0.25.0
+version=0.26.3
 bin="$HOME/.local/bin"
 if [[ -x $bin/delta ]] && [[ $("$bin/delta" --version) == "delta $version" ]]; then
 	printf 'delta %s already installed\n' "$version"

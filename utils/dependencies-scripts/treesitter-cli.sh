@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
-. "$HOME/.cargo/env"
+set -euo pipefail
+. "${CARGO_HOME:-$HOME/.cargo}/env"
 
-cargo binstall tree-sitter-cli --no-confirm
+version=0.27.3
+bin="${CARGO_HOME:-$HOME/.cargo}/bin/tree-sitter"
+if [[ ! -x $bin || $("$bin" --version) != "tree-sitter $version "* ]]; then
+	cargo binstall tree-sitter-cli --version "=$version" --no-confirm --force
+fi
