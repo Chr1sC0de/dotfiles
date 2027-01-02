@@ -29,6 +29,14 @@ To use Debian packages for jq, bat, ripgrep, and fd instead:
 DOTFILES_CORE_SOURCE=apt bash utils/dependencies-install-all.sh
 ```
 
+The base install generates Bash completions for available tools after installing
+any selected extras. Bash loads each completion on first use. After adding or
+upgrading tools, refresh the scripts and open a new shell:
+
+```bash
+bash ~/.dotfiles/utils/dependencies-scripts/bash-completions-install.sh
+```
+
 See [installation audit](docs/install-audit.md) for container tests and measurements.
 
 If tar reports ownership/permission issues, this may help:

@@ -53,6 +53,8 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
+TO_INSTALL+=("bash-completions-install.sh")
+
 for SCRIPT_FILENAME in "${TO_INSTALL[@]}"; do
     bash "$DEPENDENCIES_SCRIPTS_FOLDER/$SCRIPT_FILENAME" || exit "$?"
 done
